@@ -13,7 +13,7 @@ services:
     init: true   # reaps processes Wine leaves behind at each restart
     stop_grace_period: 2m          # the supervisor saves the world through TorchRemote before exiting
     ports:
-      - "8080:8080/tcp"            # web UI (set GUI_PASSWORD to protect it)
+      - "8080:8080/tcp"            # web UI (GUI_PASSWORD turns on basic auth)
       - "27016:27016/udp"
       - "8766:8766/udp"
     devices:
