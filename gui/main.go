@@ -154,6 +154,11 @@ func (s *Sup) start() error {
 		return errors.New("already running")
 	}
 	s.want = true
+	if hasStrays() { // an orphan from an earlier run would hold the ports
+		procLog.add("[gui] found a leftover Torch process from an earlier run; removing it")
+		killStrays()
+		time.Sleep(2 * time.Second)
+	}
 	applyAllStaged()
 	pluginsChanged.Store(false)
 	cmd := exec.Command(torchCmd)
@@ -199,7 +204,18 @@ func (s *Sup) signalGroup(sig syscall.Signal) {
 	}
 }
 
+// killStrays removes every Torch and Wine process, wherever it is. Torch relaunches itself after an
+// update, and that copy is detached from the supervised process group, so signalling the group is not
+// enough; this also catches orphans left behind by a runaway process.
+func killStrays() {
+	_ = exec.Command("pkill", "-KILL", "-f", `Torch\.Server\.exe`).Run()
+	_ = exec.Command("wineserver", "-k").Run()
+}
+
+func hasStrays() bool { return exec.Command("pgrep", "-f", `Torch\.Server\.exe`).Run() == nil }
+
 func (s *Sup) kill() {
+	defer killStrays()
 	s.signalGroup(syscall.SIGTERM)
 	s.mu.Lock()
 	ex := s.exited
@@ -211,6 +227,7 @@ func (s *Sup) kill() {
 	case <-ex:
 	case <-time.After(5 * time.Second):
 		s.signalGroup(syscall.SIGKILL)
+		killStrays()
 		select {
 		case <-ex:
 		case <-time.After(5 * time.Second):
