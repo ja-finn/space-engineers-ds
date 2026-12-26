@@ -1,0 +1,29 @@
+# Space Engineers DS + Torch + web UI in Docker
+
+Linux container that runs the Windows SE Dedicated Server and Torch under Wine 11, with a small web UI
+(start/stop/restart, live logs, console command, players, staged config editing).
+
+    docker compose up -d --build
+    # UI: http://<host>:8080   (set GUI_PASSWORD in compose.yaml to protect it)
+    # first start downloads the DS (~9 GB) and Torch; progress shows in the UI's process log
+    docker compose cp ./MyWorld sedsd:/instance/Saves/MyWorld    # folder that contains Sandbox.sbc, then press Start
+
+## Disclaimer
+This project is not affiliated with or endorsed by Keen Software House, Torch, Valve or any plugin author. Space Engineers is
+a trademark of Keen Software House s.r.o. The container downloads the Space Engineers Dedicated Server (through SteamCMD),
+Torch, the TorchRemote plugin, Wine and winetricks/.NET when it is built or first started; none of them is part of this
+repository, and each is subject to its own license and terms (including the Steam Subscriber Agreement and the Space
+Engineers dedicated server terms). You are responsible for complying with them. Everything here is provided as is, without warranty.
+
+Notes
+- Needs `/dev/ntsync` on the host (Linux 6.14+, `modprobe ntsync`; on Debian 13 use the backports kernel). It cuts idle CPU by about a fifth.
+  On older hosts remove the `devices:` entry from `compose.yaml`; the server then runs with the slower standard Wine sync.
+- Volumes: `ds` (game + Torch + logs), `steamcmd`, `instance` (worlds, server config, TorchRemote token).
+- Edits are saved for the next start, or applied at once with "Save and restart". Settings > History can restore older versions.
+- Pinned: Debian digest, Wine 11.0.0.0, winetricks 20260125, Torch build 407, TorchRemote 1.0.13 (all sha256-checked).
+  Not pinnable: the DS itself (Steam) and steamcmd.
+- Stop = world save through TorchRemote. Torch itself ignores SIGTERM/SIGINT, so always stop through the UI or `docker stop` (the supervisor handles it).
+- Logs page: every log by day, with search across days and download. Torch never deletes old logs; "Delete logs after" on that page does (off by default).
+- `PUBLIC_ADDRESS` in `compose.yaml` is shown in the UI as the join address, ready to copy. Leave it out to hide it.
+- The web UI has no user accounts. Do not expose port 8080 to the internet without `GUI_PASSWORD` and TLS in front.
+- Changes to settings, mods, plugins and the chosen world wait for the next start; the yellow bar in the UI lists them all.

@@ -1,0 +1,567 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Space Engineers server</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M8 1l6 3.5v7L8 15l-6-3.5v-7z' fill='%2372b7dc'/></svg>">
+<style>
+:root{color-scheme:dark;--bg:#0e1317;--panel:#161d23;--raise:#202a32;--line:#2a3640;--ctl:#5d7080;--fg:#e4eaef;--dim:#93a2af;--sunk:#0a0e11;
+  --acc:#72b7dc;--on-acc:#08202e;--ok:#5fcf97;--wait:#f0b34c;--wait-bg:#2c2413;--bad:#f27a72;--bad-bg:#3a1f1e}
+@media(prefers-color-scheme:light){:root{color-scheme:light;--bg:#edf1f4;--panel:#fff;--raise:#e5ebef;--line:#d0d9e0;--ctl:#788a98;--fg:#17212a;--dim:#53636f;--sunk:#f6f8fa;
+  --acc:#1b6b96;--on-acc:#fff;--ok:#1a7a4a;--wait:#8a5700;--wait-bg:#fdf1d8;--bad:#b3322a;--bad-bg:#fbe3e1}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 system-ui,sans-serif;height:100vh;height:100dvh;display:grid;grid-template:auto 1fr/208px minmax(0,1fr);grid-template-areas:"nav top" "nav main"}
+h1,h2,h3,p{margin:0}h1{font-size:20px;font-weight:650}h2{font-size:15px;font-weight:650}
+.dim{color:var(--dim)}.mono{font-family:ui-monospace,monospace;font-size:12px}.num{font-variant-numeric:tabular-nums}.grow{flex:1}
+a{color:var(--acc)}:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button,.btn{font:inherit;color:var(--fg);background:var(--raise);border:1px solid transparent;border-radius:6px;padding:6px 13px;cursor:pointer;white-space:nowrap;text-decoration:none;display:inline-block}
+button:hover:not(:disabled),.btn:hover{border-color:var(--ctl)}button:disabled{opacity:.45;cursor:default}
+button.pri{background:var(--acc);color:var(--on-acc);font-weight:600}button.danger{color:var(--bad)}dialog button.danger.pri{background:var(--bad);color:var(--bg)}
+button.quiet{background:none}button.icon{padding:4px 9px}
+input,select,textarea{font:inherit;color:var(--fg);background:var(--sunk);border:1px solid var(--ctl);border-radius:6px;padding:6px 9px;min-width:0}
+textarea{font:12px/1.5 ui-monospace,monospace;width:100%;resize:vertical}input::placeholder{color:var(--dim)}
+input[type=number]{appearance:textfield;-moz-appearance:textfield}
+[aria-invalid=true]{border-color:var(--bad)}
+.sw{appearance:none;flex:none;width:36px;height:20px;border-radius:10px;padding:0;background:var(--raise);border:1px solid var(--ctl);position:relative;cursor:pointer;margin:0}
+.sw::after{content:"";position:absolute;width:14px;height:14px;border-radius:50%;background:var(--dim);left:2px;top:2px;transition:left .12s}
+.sw:checked{background:var(--acc);border-color:var(--acc)}.sw:checked::after{left:18px;background:var(--on-acc)}.sw:disabled{opacity:.45;cursor:default}
+/* frame */
+nav{grid-area:nav;background:var(--panel);border-right:1px solid var(--line);padding:16px 10px;display:flex;flex-direction:column;gap:2px;overflow:auto}
+nav .brand{padding:0 10px 14px;font-weight:650;overflow-wrap:anywhere}
+nav a{color:var(--dim);text-decoration:none;padding:8px 10px;border-radius:6px;display:flex;justify-content:space-between;align-items:center}
+nav a:hover{color:var(--fg)}nav a[aria-current]{color:var(--fg);background:var(--raise);font-weight:600}
+nav .dot{width:8px;height:8px;border-radius:50%;background:var(--wait)}
+.join{margin-top:auto;padding:12px 10px 0}
+.top{grid-area:top;border-bottom:1px solid var(--line);background:var(--panel)}
+.bar{display:flex;gap:8px;align-items:center;padding:10px 20px;flex-wrap:wrap;min-height:54px}
+#state{font-weight:650;display:flex;align-items:center;gap:8px}#state::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--dim)}
+#state.ok::before{background:var(--ok)}#state.wait::before{background:var(--wait);animation:p 1.2s infinite alternate}#state.bad::before{background:var(--bad)}
+@keyframes p{to{opacity:.3}}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.waiting{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 20px;background:var(--wait-bg);border-top:1px solid var(--line)}
+.waiting b{color:var(--wait)}
+main{grid-area:main;overflow:auto;padding:20px}.page{display:none;max-width:1120px;margin:0 auto}.page.on{display:block}
+#p-console.on,#p-logs.on{display:flex;flex-direction:column;height:100%;max-width:none;gap:10px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px}
+.head{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.empty{color:var(--dim);padding:18px 0}
+/* overview */
+.stats{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:12px;margin-bottom:12px}
+.stat b{display:block;font-size:26px;font-weight:600;line-height:1.25}.stat .dim{font-size:13px}
+.sim{display:flex;gap:18px;align-items:center}.sim svg{flex:1;height:52px;min-width:0}
+.two{display:grid;grid-template-columns:3fr 2fr;gap:12px;align-items:start}
+.line{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.line:first-child{border-top:0}
+.wdform small{display:block;font-size:12px;color:var(--dim)}.wdform{display:grid;grid-template-columns:1fr 84px;gap:8px 12px;align-items:center;margin-top:12px}
+/* console */
+.seg{display:flex;background:var(--raise);border-radius:6px;padding:2px}.seg button{background:none;border:0;padding:4px 12px;color:var(--dim)}.seg button[aria-pressed=true]{background:var(--panel);color:var(--fg);font-weight:600}
+.logwrap{position:relative;flex:1;min-height:180px}
+#log,#lv{position:absolute;inset:0;overflow:auto;background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font:12px/1.55 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+#log .w,#lv .w{color:var(--wait)}#log .e,#lv .e{color:var(--bad)}
+/* logs */
+.logs{display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px;flex:1;min-height:0}.days{overflow:auto}.days button{display:flex;justify-content:space-between;gap:8px;padding:6px 10px}.days button .n{font-size:12px;color:var(--dim);font-weight:400;white-space:nowrap}.days button.none{opacity:.5}.days button.hit .n{color:var(--acc)}
+.lvw{position:relative;min-height:0}#lv mark{background:var(--acc);color:var(--on-acc);border-radius:2px}#lv.flt .h{border-top:1px solid var(--line);padding-top:3px;margin-top:3px}#lv .at{outline:1px solid var(--acc);outline-offset:2px;border-radius:2px}
+#lv .h{position:relative}#lv .ctx{position:absolute;right:0;top:2px;font:12px system-ui,sans-serif;padding:1px 8px;opacity:0}#lv .h:hover .ctx,#lv .ctx:focus{opacity:1}#lv .edge{color:var(--dim);text-align:center;padding:6px}
+
+#jump{position:absolute;right:18px;bottom:14px}
+.cmdline{position:relative;display:flex;gap:8px}.cmdline input{flex:1;font-family:ui-monospace,monospace;font-size:13px}
+#sugg{position:absolute;bottom:calc(100% + 4px);left:0;width:min(680px,100%);max-height:290px;overflow:auto;background:var(--panel);border:1px solid var(--ctl);border-radius:8px;padding:4px;z-index:5}
+#sugg div{padding:4px 9px;border-radius:4px;cursor:pointer;font:13px ui-monospace,monospace}#sugg div[aria-selected=true],#sugg div:hover{background:var(--raise)}
+#cmdOut{margin:0;max-height:200px;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font:12px/1.5 ui-monospace,monospace;white-space:pre-wrap}
+.seg.view{border:1px solid var(--acc);margin-left:10px}.seg.view button[aria-pressed=true]{background:var(--acc);color:var(--on-acc)}.seg button:disabled{opacity:.45}
+#cmds{position:absolute;inset:0;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:0 8px 8px;z-index:2}
+#cmds h2{position:sticky;top:0;background:var(--panel);padding:12px 8px 8px;border-bottom:1px solid var(--line)}
+#cmds button{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:4px 20px;width:100%;text-align:left;white-space:normal;background:none;border:0;border-radius:4px;padding:5px 8px}#cmds button:hover{background:var(--raise)}
+#cmds code,#hint code{font:13px/1.55 ui-monospace,monospace;overflow-wrap:anywhere}#cmds i,#hint i{font-style:normal;color:var(--acc)}#cmds i.o,#hint i.o{color:var(--dim)}
+#hint{font-size:13px;color:var(--dim)}#hint code{color:var(--fg)}#sugg span{color:var(--dim);font-family:system-ui,sans-serif;font-size:12px;margin-left:10px}
+/* settings */
+.set{display:grid;grid-template-columns:200px minmax(0,1fr);gap:24px;align-items:start}
+.files{position:sticky;top:0;display:flex;flex-direction:column;gap:2px}.files h3{font-size:15px;font-weight:700;color:var(--fg);padding:0 10px 6px;margin:18px 0 4px;border-bottom:1px solid var(--line)}.files h3:first-child{margin-top:0}
+.files button{background:none;border:0;text-align:left;color:var(--dim);white-space:normal;overflow-wrap:anywhere;padding:6px 10px 6px 20px}.files button[aria-current]{background:var(--raise);color:var(--fg);font-weight:600}.files button:hover{color:var(--fg)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}.chips button{padding:3px 11px;border-radius:14px;font-size:13px;color:var(--dim)}.chips button[aria-pressed=true]{background:var(--acc);color:var(--on-acc);font-weight:600}
+.fr{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:4px 20px;align-items:center;padding:10px 0 10px 12px;border-top:1px solid var(--line);border-left:3px solid transparent}
+.fr:first-child{border-top:0}.fr.ch{border-left-color:var(--wait)}.fr label{font-weight:550}.fr .d{font-size:13px;color:var(--dim);overflow-wrap:anywhere}
+.fr .c{display:flex;justify-content:flex-end;align-items:center;gap:8px}.fr .c input:not(.sw),.fr .c select{width:100%}.fr:has(textarea){grid-template-columns:minmax(0,1fr)}
+.was{grid-column:1/-1;font-size:13px;color:var(--wait);display:flex;gap:8px;align-items:center;overflow-wrap:anywhere}.was button{padding:0 8px;font-size:12px}
+.list{padding:12px 0 12px 12px;border-top:1px solid var(--line);border-left:3px solid transparent}.list.ch{border-left-color:var(--wait)}.list:first-child{border-top:0}.li{display:flex;gap:8px;margin-top:8px;align-items:flex-start}.li input,.li textarea{flex:1}
+.savebar{position:sticky;bottom:-20px;margin:16px -4px -20px;padding:12px 16px;background:var(--panel);border:1px solid var(--wait);border-radius:8px 8px 0 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;z-index:3}
+.savebar input{width:210px}
+/* list entries */
+.ents{margin-top:10px;display:grid;gap:6px}.l{font-weight:550}.ents .d,.sub .d{font-size:13px;color:var(--dim);overflow-wrap:anywhere}
+.card{border:1px solid var(--line);border-radius:8px;min-width:0}.card.open{border-color:var(--dim)}.eh{display:flex;gap:10px;align-items:flex-start;width:100%;background:none;border:0;text-align:left;white-space:normal;padding:9px 12px}.eh .d{display:block}.eh .tri{color:var(--dim)}.open>.eh .tri{transform:rotate(90deg)}.eh b{overflow-wrap:anywhere}
+.body{padding:2px 14px 12px}.er{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:4px 20px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}.er .c{display:flex;justify-content:flex-end}.er .c>:not(.sw){width:100%}
+.sub{padding:10px 0;border-top:1px solid var(--line)}.form2{padding-left:14px;border-left:2px solid var(--line);margin-top:6px}
+.tr{display:grid;grid-template-columns:var(--cols);gap:8px;align-items:center;min-width:0}.tr>input:not(.sw),.tr>select,.tr>textarea{width:100%;min-width:0}.th{align-items:end}.act{display:flex;gap:4px;width:110px;justify-content:flex-end}.act button,.foot2 .up,.foot2 .down{padding:4px 9px}
+.foot2{display:flex;gap:8px;flex-wrap:wrap;padding-top:12px;border-top:1px solid var(--line)}.addb{justify-self:start}
+.odd{border:1px solid var(--wait);border-radius:8px;padding:10px 12px}.odd p{margin:4px 0}.odd pre{max-height:160px;overflow:auto;white-space:pre-wrap;font-size:12px;margin:8px 0}
+/* mods, plugins */
+.item{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.item:first-child{border-top:0}.item .t{flex:1;min-width:0;overflow-wrap:anywhere}
+.item .n{width:22px;text-align:right;color:var(--dim)}.tag{font-size:12px;border-radius:4px;padding:1px 7px;background:var(--raise);color:var(--dim);white-space:nowrap}.tag.wait{color:var(--wait);background:var(--wait-bg)}.tag.ok{color:var(--ok)}
+.add{display:flex;gap:8px;flex-wrap:wrap}.add input[type=text]{flex:1;min-width:200px}
+/* worlds */
+.worlds{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
+.world{padding:0;overflow:hidden;display:flex;flex-direction:column}.world .pic{height:130px;background:var(--raise) center/cover}.world .b{padding:14px;display:flex;flex-direction:column;gap:10px;flex:1}
+.world h2{overflow-wrap:anywhere}.world .a{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto}
+.drop{border:2px dashed var(--ctl);border-radius:8px;padding:22px;text-align:center;margin-top:14px;display:block;cursor:pointer}.drop.over{border-color:var(--acc);background:var(--panel)}.drop:focus-within{outline:2px solid var(--acc)}
+progress{width:100%;height:8px;accent-color:var(--acc)}
+/* dialogs, toasts */
+dialog{background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:20px;width:min(520px,calc(100vw - 24px));max-height:88vh;overflow:auto}dialog.wide{width:min(980px,calc(100vw - 24px))}
+dialog::backdrop{background:#000a}dialog h2{font-size:17px;margin-bottom:10px}dialog .foot{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:18px}
+.pf{padding:12px 0;border-top:1px solid var(--line)}.pf .ph{display:flex;align-items:center;gap:8px;font-weight:600}.pf .pi{display:grid;grid-template-columns:2fr 3fr;gap:12px;padding:3px 0;font-size:13px;overflow-wrap:anywhere}
+#toasts{position:fixed;right:18px;bottom:18px;display:flex;flex-direction:column;gap:8px;z-index:20;max-width:min(420px,calc(100vw - 36px));border:0;padding:0;margin:0;inset:auto 18px 18px auto;background:none;color:var(--fg);overflow:visible}
+.toast{background:var(--raise);border:1px solid var(--ctl);border-left:4px solid var(--acc);border-radius:6px;padding:10px 14px;overflow-wrap:anywhere;display:flex;gap:10px}.toast.bad{border-left-color:var(--bad)}.toast button{padding:0 6px;align-self:start}
+.menu{position:relative}.menu>div{position:absolute;right:0;top:calc(100% + 6px);background:var(--panel);border:1px solid var(--ctl);border-radius:8px;padding:6px;z-index:10;width:250px}.menu>div button{width:100%;text-align:left;background:none;white-space:normal}
+@media(max-width:860px){body{grid-template:auto auto 1fr/minmax(0,1fr);grid-template-areas:"top" "nav" "main"}
+  nav{flex-direction:row;padding:6px 8px;border-right:0;border-bottom:1px solid var(--line);gap:0}nav .brand,.join{display:none}nav a{padding:7px 11px;gap:6px}
+  main{padding:14px}.bar,.waiting{padding-left:14px;padding-right:14px}.stats{grid-template-columns:1fr 1fr}.stats>:first-child{grid-column:1/-1}.two,.set{grid-template-columns:minmax(0,1fr)}
+  .logs{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(260px,1fr);gap:10px}.days{max-height:76px}.files{position:static;flex-direction:row;flex-wrap:wrap}.files h3{flex-basis:100%;border:0;margin:8px 0 0;padding:0}.files button{border:1px solid var(--line);border-radius:14px;padding:3px 11px}#p-settings .head>input{flex:1}.bar button{padding:5px 10px}.savebar{bottom:-14px;margin-bottom:-14px}.savebar input{width:100%}#p-console.on{min-height:420px}}
+@media(max-width:560px){#lkind{flex-wrap:wrap}.er{grid-template-columns:minmax(0,1fr)}.er .c{justify-content:flex-start}.ent.tr{grid-template-columns:minmax(0,1fr);border:1px solid var(--line);border-radius:8px;padding:8px}.th{display:none}#cmds button{grid-template-columns:minmax(0,1fr)}.seg.view{margin-left:0}.fr{grid-template-columns:minmax(0,1fr)}.fr .c{justify-content:flex-start}.fr.bool{grid-template-columns:minmax(0,1fr) auto}}
+</style></head><body>
+<nav aria-label="Pages"><div class="brand" id="brand">Space Engineers</div>
+  <a href="#overview">Overview</a><a href="#console">Console</a><a href="#logs">Logs</a><a href="#settings">Settings</a><a href="#mods">Mods</a><a href="#plugins">Plugins</a><a href="#worlds">Worlds</a>
+  <div class="join" id="join" hidden><div class="dim" style="font-size:12px">Join address</div><button class="quiet mono" id="addr" style="padding:2px 0;white-space:normal;text-align:left;overflow-wrap:anywhere" title="Copy"></button></div></nav>
+<div class="top"><div class="bar"><span id="state" role="status">Connecting</span><span class="dim" id="sub"></span><span class="grow"></span>
+  <button id="bSaveW">Save world</button><button id="bRestart">Restart</button><button id="bStop">Stop</button><button class="pri" id="bStart">Start</button>
+  <div class="menu" id="more"><button class="icon" id="bMore" aria-label="More actions" aria-expanded="false">⋯</button><div hidden><button class="danger" id="bKill">Force stop without saving</button></div></div></div>
+  <div class="waiting" id="waiting" hidden><b id="wCount"></b><span class="dim" id="wWhere"></span><span class="grow"></span><button id="wReview">Review</button><button class="pri" id="wApply"></button></div></div>
+<main>
+<div class="page" id="p-overview">
+  <div class="stats">
+    <div class="panel stat sim"><div><b id="sSim" class="num">–</b><span class="dim">Simulation speed</span></div><svg id="spark" viewBox="0 0 300 52" preserveAspectRatio="none" role="img" aria-label="Simulation speed since this page was opened"></svg></div>
+    <div class="panel stat"><b id="sPl" class="num">–</b><span class="dim">Players online</span></div>
+    <div class="panel stat" title="One full core is 100%"><b id="sCpu" class="num">–</b><span class="dim" id="sCpuT">CPU</span></div>
+    <div class="panel stat"><b id="sMem" class="num">–</b><span class="dim">Memory</span></div></div>
+  <div class="two"><div class="panel"><h2>Players</h2><div id="players"></div></div>
+    <div class="panel"><div class="line" style="padding-top:0"><h2 class="grow"><label for="wdOn">Watchdog</label></h2><input type="checkbox" class="sw" id="wdOn"></div>
+      <p class="dim" id="wdText"></p><p id="wdLast" style="margin-top:8px;font-size:13px"></p>
+      <details style="margin-top:10px"><summary class="dim">Adjust</summary><div class="wdform">
+        <label for="wdTimeout">Force a restart if the server stops responding for (seconds)</label><input id="wdTimeout" type="number" min="30">
+        <label for="wdGrace">Force a restart if the world hasn't loaded after (seconds)<small>0 turns this check off</small></label><input id="wdGrace" type="number" min="0">
+        <label for="wdMax">Give up after this many failed restarts in a row<small>0 means never give up</small></label><input id="wdMax" type="number" min="0">
+        <span></span><button id="bWd">Save</button></div></details></div></div>
+</div>
+<div class="page" id="p-console">
+  <div class="head" style="margin:0"><div class="seg" id="src"><button data-v="torch" aria-pressed="true">Game</button><button data-v="proc" aria-pressed="false">Startup and process</button></div>
+    <div class="seg" id="lvl"><button data-v="" aria-pressed="true">All</button><button data-v="w" aria-pressed="false">Warnings and errors</button></div>
+    <span class="grow"></span><a href="#logs" id="lolder">Older logs</a><input id="lq" type="search" placeholder="Find in log" aria-label="Find in log"><input id="cq" type="search" placeholder="Find a command" aria-label="Find a command" hidden>
+    <div class="seg view" id="view"><button data-v="log" aria-pressed="true">Log</button><button data-v="cmds" aria-pressed="false">Commands</button></div></div>
+  <div class="logwrap"><div id="log" tabindex="0" aria-label="Log"></div><button id="jump" class="pri" hidden>Jump to latest</button><div id="cmds" hidden></div></div>
+  <div id="hint" hidden></div>
+  <pre id="cmdOut" hidden aria-live="polite"></pre>
+  <div class="cmdline"><div id="sugg" role="listbox" hidden></div><input id="cmd" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="sugg" aria-label="Torch command" placeholder="Torch command, for example: save"><button class="pri" id="bCmd">Run</button></div>
+</div>
+<div class="page" id="p-logs">
+  <div class="head" style="margin:0"><div class="seg" id="lkind"></div><div class="seg" id="llvl"><button data-v="" aria-pressed="true">All</button><button data-v="w" aria-pressed="false">Warnings and errors</button></div>
+    <span class="grow"></span><input id="lsq" type="search" placeholder="Search all days" aria-label="Search all days"></div>
+  <div class="logs"><div class="files days" id="ldays"></div><div class="lvw"><div id="lv" tabindex="0" aria-label="Log file"></div></div></div>
+  <div class="head" style="margin:0"><span class="dim" id="linfo" role="status"></span><span class="grow"></span><select id="lstart" aria-label="Jump to a server start"></select><button id="ltop">First line</button><button id="lend">Last line</button><a class="btn" id="ldl" download>Download</a>
+    <label class="dim" for="lkeep">Delete logs after</label><select id="lkeep"><option value="0">Never</option><option value="7">7 days</option><option value="30">30 days</option><option value="90">90 days</option><option value="365">1 year</option></select></div>
+</div>
+<div class="page" id="p-settings"><div class="set"><div class="files" id="files"></div><div>
+  <div class="head"><div class="grow"><h1 id="fTitle"></h1><span class="dim" id="fNote"></span></div><input id="fq" type="search" placeholder="Search these settings" aria-label="Search these settings"><button id="bHist">History</button><button id="bRaw">Edit as XML</button></div>
+  <div class="chips" id="chips"></div><div id="rawlock" class="panel" hidden></div><div class="panel" id="srv" hidden style="margin-bottom:12px"></div><div class="panel" id="form" style="padding-top:6px;padding-bottom:6px"></div></div></div></div>
+<div class="page" id="p-mods"><div class="head"><div class="grow"><h1>Mods</h1><span class="dim">Mods belong to a world and load from top to bottom. Dependencies are not added for you.</span></div><select id="mworld" aria-label="World"></select></div>
+  <div class="panel" style="margin-bottom:12px"><div class="add"><input type="text" id="madd" placeholder="Steam Workshop links or IDs, one or several" aria-label="Workshop links or IDs"><button class="pri" id="mAdd">Add</button></div></div>
+  <div class="panel" id="mlist"></div></div>
+<div class="page" id="p-plugins"><div class="head"><div class="grow"><h1>Plugins</h1><span class="dim">Changes take effect the next time the server starts.</span></div></div>
+  <div class="panel" id="plist" style="margin-bottom:12px"></div>
+  <div class="panel"><h2 style="margin-bottom:10px">Install a plugin</h2><div class="add"><input type="text" id="pguid" placeholder="torchapi.com link or plugin GUID" aria-label="Plugin link or GUID"><button class="pri" id="pInstall">Install</button><label class="btn" tabindex="0" id="pzipL">Upload zip<input type="file" id="pzip" accept=".zip" hidden></label></div></div></div>
+<div class="page" id="p-worlds"><div class="head"><h1 class="grow">Worlds</h1></div><div class="worlds" id="wlist"></div>
+  <label class="drop" id="drop"><input type="file" id="wzip" accept=".zip" style="position:absolute;opacity:0;width:1px"><b>Upload a world</b><div class="dim" id="dropT">Drop a zip here or click to choose one. It must contain the folder with Sandbox.sbc.</div><progress id="wprog" max="100" hidden></progress></label></div>
+</main>
+<div id="toasts" popover="manual" role="status" aria-live="polite"></div>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),enc=encodeURIComponent;
+// h('div',{class:'x',onclick:f},child,'text')
+function h(tag,props,...kids){const e=document.createElement(tag);for(const k in props||{}){const v=props[k];if(v===undefined||v===null||v===false)continue;
+  if(k.startsWith('on')||k==='value'||k==='checked')e[k]=v;else e.setAttribute(k,v===true?'':v)}e.append(...kids.flat().filter(x=>x!==null&&x!==undefined&&x!==false));return e}
+async function api(url,opt){const r=await fetch(url,opt);const t=await r.text();if(!r.ok)throw new Error(t.trim()||'The server answered '+r.status);try{return JSON.parse(t)}catch(e){return t}}
+const put=(u,b)=>api(u,{method:'PUT',body:JSON.stringify(b)}),post=(u,b)=>api(u,{method:'POST',body:b?JSON.stringify(b):undefined}),del=u=>api(u,{method:'DELETE'});
+const plural=(n,w)=>n+' '+w+(n===1?'':'s');
+const when=t=>new Date(t).toLocaleString([],{dateStyle:'medium',timeStyle:'short'});
+function dur(s){s=Math.floor(s);const d=Math.floor(s/86400),H=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return d?d+' d '+H+' h':H?H+' h '+m+' min':m?m+' min':s+' s'}
+function toast(msg,bad){const box=$('toasts'),t=h('div',{class:'toast'+(bad?' bad':'')},h('span',{class:'grow'},msg),h('button',{class:'quiet','aria-label':'Dismiss',onclick:()=>t.remove()},'✕'));
+  box.append(t);try{box.hidePopover()}catch(e){}try{box.showPopover()}catch(e){}setTimeout(()=>t.remove(),bad?12000:5000)}
+const guard=fn=>async(...a)=>{try{return await fn(...a)}catch(e){toast(e instanceof TypeError?'Cannot reach the server page. Is the container running?':e.message,true)}};
+// ask(title, body, [{label,value,cls}]) resolves to the chosen value, or null
+function ask(title,body,btns,wide){return new Promise(res=>{const d=h('dialog',{class:wide?'wide':'','aria-label':title});let v=null;
+  d.append(h('h2',{},title),...[].concat(body),h('div',{class:'foot'},h('button',{autofocus:true,onclick:()=>d.close()},btns.length?'Cancel':'Close'),btns.map(b=>h('button',{class:b.cls||'pri',onclick:async()=>{if(b.run&&await b.run()===false)return;v=b.value;d.close()}},b.label))));
+  d.onclose=()=>{d.remove();res(v)};document.body.append(d);d.showModal()})}
+
+// ---------- state ----------
+let S=null,pend=[],simHist=[],portN='27016',busy='';
+const online=()=>S&&S.players?S.players.length:0;
+const kickNote=()=>online()?' '+plural(online(),'player')+' will be disconnected.':'';
+function phase(){if(!S)return['Connecting','wait'];const t=S.torch;if(busy&&!S.stopping&&S.process==='up'&&t&&t.status===2)return[busy,'wait'];
+  if(S.process!=='up')return S.watchdog&&S.watchdog.gaveUp?['Stopped after repeated failures','bad']:busy?[busy,'wait']:['Stopped',''];
+  if(S.stopping)return['Saving and stopping','wait'];if(!t)return['Starting','wait'];return t.status===2?['Running','ok']:t.status===3?['Error','bad']:['Loading world','wait']}
+async function refresh(){let s;try{s=await api('/api/state')}catch(e){S=null;$('state').textContent='No connection';$('state').className='bad';$('sub').textContent='Trying again…';['bSaveW','bRestart','bStop','bStart','bKill','wApply'].forEach(b=>$(b).disabled=true);return}
+  const old=S;S=s;const up=s.process==='up',t=s.torch,[txt,cls]=phase(),run=cls==='ok';
+  if($('state').textContent!==txt)$('state').textContent=txt;$('state').className=cls;document.title=txt+' – Space Engineers server';
+  $('sub').textContent=[s.world,up?(run?'up ':'')+dur(s.uptimeSec):''].filter(Boolean).join(', ');
+  const lock=!!busy||s.stopping;$('bStart').hidden=up;$('bRestart').hidden=$('bStop').hidden=$('bSaveW').hidden=!up;
+  $('bStart').disabled=!!busy;$('bRestart').disabled=$('bStop').disabled=lock;$('bSaveW').disabled=!run||lock;$('bKill').disabled=!up;$('wApply').disabled=lock;$('wApply').textContent=up?'Restart to apply':'Start and apply';
+  $('sSim').textContent=t&&t.status===2?t.simSpeed.toFixed(2):'–';$('sPl').textContent=t?t.memberCount:'–';
+  $('sCpu').textContent=s.cpu==null?'–':Math.round(s.cpu)+'%';$('sCpuT').textContent='CPU, of '+(s.cores||1)*100+'% total';$('sMem').textContent=s.mem?(s.mem/1073741824).toFixed(1)+' GB':'–';
+  simHist.push(t&&t.status===2?t.simSpeed:null);if(simHist.length>300)simHist.shift();spark();showAddr();players();wdShow(s.watchdog);
+  if(!old||old.staged!==s.staged||old.pluginsChanged!==s.pluginsChanged||(old.process!==s.process))loadPending();
+  if(up&&t&&!cmdsReady&&Date.now()-cmdsAt>8000)loadCmds();if(!up){cmdsReady=false;if(old&&old.process==='up'){help=[];cmds=[];drawCmds()}}
+  if(old&&(old.process!==s.process||old.world!==s.world)){if(page==='worlds')loadWorlds();loadFiles(true)}}
+function spark(){const svg=$('spark'),n=simHist.length,y=v=>49-Math.min(v,1.1)/1.1*46;let d='',pen=false;simHist.forEach((v,i)=>{if(v===null){pen=false;return}d+=(pen?'L':'M')+(300-(n-1-i)).toFixed(1)+' '+y(v).toFixed(1);pen=true});
+  svg.innerHTML='<path d="M0 '+y(1)+'H300" stroke="var(--line)" vector-effect="non-scaling-stroke"/><path d="'+d+'" fill="none" stroke="var(--acc)" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>'}
+const ranks=['Player','Scripter','Moderator','Space master','Admin','Owner'];let plKey='';
+function players(){const l=S&&S.players||[],k=JSON.stringify([l,S&&S.process,addr()]);if(k===plKey)return;plKey=k;
+  $('players').replaceChildren(...(l.length?l.map(p=>h('div',{class:'line'},h('span',{class:'grow'},p.name,' ',h('span',{class:'dim'},typeof p.promoteLevel==='number'?ranks[p.promoteLevel]:p.promoteLevel||'')),
+    h('button',{onclick:()=>act(p,'kick')},'Kick'),h('button',{class:'danger',onclick:()=>act(p,'ban')},'Ban'))):[h('p',{class:'empty'},S&&S.process==='up'?'Nobody is online.'+(addr()?' Players can join at '+addr()+'.':''):'The server is stopped.')]))}
+const act=guard(async(p,a)=>{const ban=a==='ban';if(!await ask((ban?'Ban ':'Kick ')+p.name+'?',h('p',{},ban?'They are disconnected and cannot join again until you remove them from the ban list in Settings.':'They are disconnected but can join again.'),[{label:ban?'Ban':'Kick',value:1,cls:ban?'pri danger':'pri'}]))return;
+  await post('/remote/players/'+p.clientId+'/'+a);toast(p.name+(ban?' was banned.':' was kicked.'));refresh()});
+// PUBLIC_ADDRESS from compose.yaml; empty when it is not set. Adds the game port unless one is given.
+const addr=()=>{const a=S&&S.address||'';return!a||/^[^:]+:\d+$|\]:\d+$/.test(a)?a:a+':'+portN};
+function showAddr(){$('join').hidden=!addr();$('addr').textContent=addr()}
+$('addr').onclick=async()=>{try{await navigator.clipboard.writeText(addr());toast('Address copied.')}catch(e){const r=document.createRange();r.selectNodeContents($('addr'));getSelection().removeAllRanges();getSelection().addRange(r);toast('Press Ctrl+C to copy the selected address.')}};
+
+// ---------- server actions ----------
+async function doing(label,fn,done){busy=label;refresh();try{await fn();if(done)toast(done)}finally{busy='';await refresh();await loadPending()}}
+async function restart(){await doing(S&&S.process==='up'?'Saving and restarting':'Starting',()=>post(S&&S.process==='up'?'/api/restart':'/api/start'),'The server is starting. Loading the world takes a minute or so.');await reloadForms()}
+async function confirmRestart(what){if(!S||S.process!=='up')return true;return await ask('Restart the server?',h('p',{},(what||'')+'The world is saved first.'+kickNote()),[{label:'Restart',value:1}])}
+$('bStart').onclick=guard(restart);$('bRestart').onclick=guard(async()=>{if(await confirmRestart(pend.length?'Waiting changes are applied. ':''))await restart()});
+$('bStop').onclick=guard(async()=>{if(await ask('Stop the server?',h('p',{},'The world is saved first. The server stays off until you start it.'+kickNote()),[{label:'Stop',value:1}]))await doing('Saving and stopping',()=>post('/api/stop'),'The server is stopped.')});
+$('bSaveW').onclick=guard(async()=>{$('bSaveW').disabled=true;await post('/api/command',{command:'save'});toast('World save requested.')});
+$('bKill').onclick=guard(async()=>{menu(false);if(await ask('Force stop without saving?',h('p',{},'Everything since the last save is lost. Use this only when Stop does not work.'+kickNote()),[{label:'Force stop',value:1,cls:'pri danger'}]))await doing('Stopping',()=>post('/api/kill'),'The server was stopped without saving.')});
+function menu(on){$('more').lastElementChild.hidden=!on;$('bMore').setAttribute('aria-expanded',on)}
+$('bMore').onclick=e=>{e.stopPropagation();menu($('more').lastElementChild.hidden)};document.addEventListener('click',e=>{if(!$('more').contains(e.target))menu(false)});document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)});
+
+// ---------- changes waiting for the next start ----------
+const fileName=id=>id==='dedicated'?'Server':id==='torch'?'Torch':id==='torchremote'?'Torch Remote':id==='plugins'?'Plugins':id.replace(/^world:/,'World: ').replace(/^plugin:/,'Plugin: ');
+async function loadPending(){try{pend=await api('/api/pending')}catch(e){return}const n=pend.reduce((a,f)=>a+f.Items.length,0);
+  $('waiting').hidden=!n;$('wCount').textContent=n===1?'1 change is waiting':n+' changes are waiting';$('wWhere').textContent=pend.map(f=>fileName(f.ID)).join(', ');
+  const has=re=>pend.some(f=>re.test(f.ID)||false),mod=pend.some(f=>f.Items.some(i=>/^Mod /.test(i.Name)));
+  const mark={settings:pend.some(f=>!f.Fixed&&f.Items.some(i=>!/^Mod |^LoadWorld$/.test(i.Name))),mods:mod,plugins:has(/^plugins$/),worlds:pend.some(f=>f.Items.some(i=>i.Name==='LoadWorld'))};
+  document.querySelectorAll('nav a').forEach(a=>{const on=mark[a.hash.slice(1).split('/')[0]];const d=a.querySelector('.dot');if(on&&!d)a.append(h('span',{class:'dot',title:'Has changes waiting for a restart'}));if(!on&&d)d.remove()})}
+$('wApply').onclick=guard(async()=>{if(await confirmRestart('Waiting changes are applied. '))await restart()});
+$('wReview').onclick=guard(async()=>{const body=h('div',{}),draw=()=>body.replaceChildren(...(pend.length?pend.map(f=>h('div',{class:'pf'},h('div',{class:'ph'},h('span',{class:'grow'},fileName(f.ID)),f.Fixed?null:h('button',{class:'danger',onclick:guard(async()=>{await del('/api/pending?id='+enc(f.ID));await loadPending();draw();await reloadForms()})},'Discard')),
+    f.Items.map(i=>h('div',{class:'pi'},h('span',{title:i.Name},i.Name==='LoadWorld'?'World to load':human(i.Name)),h('span',{},i.From!==''?h('span',{class:'dim'},show(i.Name,i.From)+(i.To!==''?' → ':'')):null,show(i.Name,i.To)))))):[h('p',{class:'empty'},'Nothing is waiting.')]));
+  draw();if(await ask('Changes waiting for the next start',body,[{label:S&&S.process==='up'?'Restart to apply':'Start and apply',value:1}],true)&&(pend.length||S.process!=='up')&&await confirmRestart())await restart()});
+const show=(n,v)=>n==='LoadWorld'?v.split(/[\\/]/).pop():v==='true'?'On':v==='false'?'Off':secret(n)?'(hidden)':v;
+
+// ---------- watchdog ----------
+let wdC=null;const wdPut=async c=>{const j=await put('/api/watchdog',c);wdFill(j.config)};
+function wdFill(c){wdC=c;$('wdOn').checked=c.Enabled;$('wdTimeout').value=c.TimeoutSec;$('wdGrace').value=c.GraceSec;$('wdMax').value=c.MaxAttempts}
+const wdForm=()=>({Enabled:$('wdOn').checked,TimeoutSec:+$('wdTimeout').value||0,GraceSec:+$('wdGrace').value||0,MaxAttempts:+$('wdMax').value||0});
+$('wdOn').onchange=guard(async()=>{try{await wdPut({...wdC,Enabled:$('wdOn').checked});refresh()}catch(e){$('wdOn').checked=!$('wdOn').checked;throw e}});$('bWd').onclick=guard(async()=>{await wdPut(wdForm());toast('Saved.')});
+function wdShow(w){if(!w||!wdC)return;$('wdText').textContent=!w.enabled?'Off. If the server crashes or hangs, it stays down until you start it.':w.gaveUp?'Gave up after '+plural(w.max,'failed restart')+'. Check the console, then press Start.':
+    w.unhealthySec?'The server has not responded for '+w.unhealthySec+' s. It restarts at '+wdC.TimeoutSec+' s.':'Restarts the game server if it crashes or stops responding for '+dur(wdC.TimeoutSec)+'.'+(S.process==='up'&&!w.armed?' Hang detection starts when the world has loaded.':'')+(w.attempts?' Failed restarts so far: '+w.attempts+'.':'');
+  $('wdText').style.color=w.gaveUp?'var(--bad)':'';$('wdLast').textContent=w.last?when(w.lastAt)+': '+w.last:''}
+
+// ---------- console ----------
+let es=null,src='torch',lvl='',buf=[],queue=[],raf=0,follow=true,lastL='';
+const logEl=$('log');
+function lineEl(x){return h('div',{class:x.l},x.t||' ')}
+// the ~120 command registrations at every start only show up when searched for
+const visible=x=>(!lvl||x.l)&&($('lq').value||!x.t.includes("CommandManager: Registering command '"))&&(!$('lq').value||x.t.toLowerCase().includes($('lq').value.toLowerCase()));
+function flush(){raf=0;const add=queue;queue=[];buf.push(...add);if(buf.length>3000)buf.splice(0,buf.length-3000);
+  if(logEl.firstElementChild&&logEl.firstElementChild.className==='empty')logEl.replaceChildren();logEl.append(...add.filter(visible).map(lineEl));while(logEl.childElementCount>3000)logEl.firstElementChild.remove();if(!logEl.childElementCount)noLines();if(follow)logEl.scrollTop=logEl.scrollHeight}
+function noLines(){logEl.replaceChildren(h('div',{class:'empty'},buf.length?'No lines match.':'Nothing logged yet.'))}
+function redraw(){const l=buf.filter(visible);l.length?logEl.replaceChildren(...l.map(lineEl)):noLines();follow=true;$('jump').hidden=true;logEl.scrollTop=logEl.scrollHeight}
+function openLog(){closeLog();es=new EventSource('/api/logs?src='+src);es.onopen=()=>{buf=[];queue=[];lastL='';noLines()};
+  es.onmessage=e=>{const t=JSON.parse(e.data),m=t.match(/\[(TRACE|DEBUG|INFO|WARN|ERROR|FATAL)\s*\]/);if(m)lastL=m[1]==='WARN'?'w':/ERROR|FATAL/.test(m[1])?'e':'';else if(src==='proc'||/^\d\d:\d\d:/.test(t))lastL='';queue.push({t,l:lastL});if(!raf)raf=requestAnimationFrame(flush)}}
+function closeLog(){if(es){es.close();es=null}}
+logEl.onscroll=()=>{follow=logEl.scrollHeight-logEl.scrollTop-logEl.clientHeight<30;$('jump').hidden=follow};$('jump').onclick=()=>{follow=true;logEl.scrollTop=logEl.scrollHeight};
+function seg(id,fn){$(id).querySelectorAll('button').forEach(b=>b.onclick=()=>{$(id).querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));fn(b.dataset.v)})}
+seg('src',v=>{src=v;openLog()});$('lolder').onclick=()=>{lgKind=src;lgFile=''};seg('lvl',v=>{lvl=v;redraw()});$('lq').oninput=redraw;
+let cmds=[],help=[],cmdsReady=false,cmdsAt=0,sel=-1,past=[],pi=0;try{past=JSON.parse(localStorage.getItem('cmds')||'[]')}catch(e){}pi=past.length;
+async function loadCmds(){cmdsAt=Date.now();try{const j=await api('/api/commands');help=j.help||[];cmdsReady=!!j.ready;const known=new Set(help.map(c=>c.Name));
+    // names from the log that longhelp does not mention, or all of them while the server is still loading
+    help=help.concat((j.commands||[]).filter(c=>!known.has(c)).map(c=>({Plugin:known.size?'Other':'Commands',Name:c,Args:[],Desc:''})));cmds=help.map(c=>c.Name).sort();drawCmds()}catch(e){}}
+const kinds={String:'text',Boolean:'true or false',Int32:'whole number',Int64:'whole number',UInt64:'whole number',Single:'number',Double:'number'};
+// required arguments in the accent colour, optional ones in [brackets]
+const usage=c=>h('code',{},c.Name,c.Args.flatMap(a=>[' ',h('i',{class:a.Optional?'o':'',title:(kinds[a.Type]||a.Type)+(a.Optional?', optional':'')},a.Optional?'['+a.Name+']':a.Name)]));
+function drawCmds(){const q=$('cq').value.trim().toLowerCase(),g=new Map();help.forEach(c=>{if(q&&!(c.Name+' '+c.Desc+' '+c.Plugin).toLowerCase().includes(q))return;if(!g.has(c.Plugin))g.set(c.Plugin,[]);g.get(c.Plugin).push(c)});
+  $('cmds').replaceChildren(...(g.size?[...g].flatMap(([p,l])=>[h('h2',{},p,' ',h('span',{class:'dim'},l.length)),...l.sort((a,b)=>(q?b.Name.toLowerCase().includes(q)-a.Name.toLowerCase().includes(q):0)||a.Name.localeCompare(b.Name)).map(c=>h('button',{onclick:()=>take(c.Name)},usage(c),h('span',{class:'dim'},c.Desc)))]):[h('p',{class:'empty',style:'padding:18px 8px'},help.length?'No command matches.':S&&S.process==='up'?'Commands appear here when the world has loaded.':'Start the server to see its commands.')]))}
+function hint(){const v=$('cmd').value.toLowerCase().replace(/^!/,'').trimStart()+' ',c=help.filter(x=>v.startsWith(x.Name.toLowerCase()+' ')).sort((a,b)=>b.Name.length-a.Name.length)[0];$('hint').hidden=!c||!(c.Args.length||c.Desc);if(c)$('hint').replaceChildren(usage(c),c.Desc?'  '+c.Desc:'')}
+seg('view',v=>{const on=v==='cmds';$('cmds').hidden=$('cq').hidden=!on;$('lq').hidden=$('lolder').hidden=on;['src','lvl'].forEach(s=>$(s).querySelectorAll('button').forEach(b=>b.disabled=on));if(on)drawCmds();else if(follow)logEl.scrollTop=logEl.scrollHeight});$('cq').oninput=drawCmds;
+function sugg(on){const q=$('cmd').value.trim().toLowerCase(),box=$('sugg');let l=[];if(on){l=cmds.filter(c=>c.startsWith(q)).concat(cmds.filter(c=>!c.startsWith(q)&&c.includes(q)));if(l.length===1&&l[0]===q)l=[]}
+  sel=-1;box.replaceChildren(...l.map(c=>h('div',{role:'option','aria-selected':'false','data-c':c,onmousedown:e=>{e.preventDefault();take(c)}},c,h('span',{},(help.find(x=>x.Name===c)||{}).Desc||''))));box.hidden=!l.length;$('cmd').setAttribute('aria-expanded',!!l.length)}
+function take(c){$('cmd').value=c+' ';sugg(false);hint();$('cmd').focus()}
+function pick(d){const o=[...$('sugg').children];if(!o.length)return;sel=(sel+d+o.length)%o.length;o.forEach((x,i)=>x.setAttribute('aria-selected',i===sel));o[sel].scrollIntoView({block:'nearest'})}
+$('cmd').oninput=()=>{sugg(true);hint()};$('cmd').onclick=()=>{if(!$('cmd').value)sugg(true)};$('cmd').onblur=()=>sugg(false);
+$('cmd').onkeydown=e=>{const open=!$('sugg').hidden;if(e.key==='Escape')sugg(false);else if(e.key==='Tab'&&open&&$('cmd').value){e.preventDefault();take($('sugg').children[Math.max(sel,0)].dataset.c)}
+  else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const d=e.key==='ArrowDown'?1:-1;if(open)pick(d);else if(past.length){pi=Math.max(0,Math.min(past.length,pi+d));$('cmd').value=past[pi]||'';hint()}}
+  else if(e.key==='Enter'){if(open&&sel>=0)take($('sugg').children[sel].dataset.c);else runCmd()}};
+async function runCmd(){const c=$('cmd').value.trim().replace(/^!/,'');if(!c)return;sugg(false);if(/^(stop|restart)\b/i.test(c)&&!await ask('Run "'+c+'"?',h('p',{},'The world is saved first.'+kickNote()),[{label:'Run',value:1}]))return;
+  past=past.filter(x=>x!==c).concat(c).slice(-50);pi=past.length;try{localStorage.setItem('cmds',JSON.stringify(past))}catch(e){}$('cmd').value='';hint();const o=$('cmdOut');o.hidden=false;o.textContent='> '+c+'\n…';
+  try{const r=await api('/api/command',{method:'POST',body:JSON.stringify({command:c})});o.textContent='> '+c+'\n'+((Array.isArray(r)?r.map(m=>m&&m.message!==undefined?m.message:JSON.stringify(m)).join('\n'):typeof r==='string'?r:JSON.stringify(r,null,1)).trim()||'Done. The command returned no text.')}catch(e){o.textContent='> '+c+'\n'+(S&&S.process==='up'?e.message:'The server is not running.')}if(follow)logEl.scrollTop=logEl.scrollHeight}
+$('bCmd').onclick=runCmd;
+
+// ---------- settings ----------
+const T={EnableIngameScripts:'In-game scripts',EnablePcuTrading:'PCU trading',ShowPlayerNamesOnHud:'Show player names on HUD',MaxHudChatMessageCount:'Chat messages on HUD',WorldSizeKm:'World size (km)',ResetForageableItemsTimeM:'Reset forageable items after (minutes)',ReputationDecayRate:'Reputation decay',AutoSaveInMinutes:'Autosave every (minutes)',MaxBackupSaves:'Backup saves to keep',EnableSaving:'Allow saving',AFKTimeountMin:'Kick when idle (minutes)',AutoRestatTimeInMin:'Automatic restart after (minutes)',AutoRestartEnabled:'Automatic restart',RemoveOldIdentitiesH:'Remove inactive identities after (hours)',TotalPCU:'Total PCU',MessageOfTheDay:'Message of the day',MessageOfTheDayUrl:'Message of the day link',GroupID:'Steam group ID',IP:'Listen address',ServerPort:'Game port',LoadWorld:'World to load',OnlineMode:'Who can join',BlockLimitsEnabled:'Block limits',EnableWolfs:'Wolves',EnableOrca:'Orca economy ships',StopGridsPeriodMin:'Stop drifting grids after (minutes)'};
+const D={GameMode:'Creative gives unlimited resources. Survival needs mining, building and power.',OnlineMode:'Public lets anyone join. Offline keeps everybody out.',MaxPlayers:'How many players can be on at the same time.',AutoSaveInMinutes:'Time between automatic saves. 0 turns them off.',MaxBackupSaves:'How many older copies of the world the game keeps.',
+ViewDistance:'How far players can see, in metres. Lower is lighter.',SyncDistance:'How far away players receive updates about grids, in metres. Lower means less network and CPU load.',TotalPCU:'Upper limit for block complexity in the whole world. Only used when block limits are on.',BlockLimitsEnabled:'Whether PCU and block limits are enforced, and for whom.',MaxGridSize:'Most blocks on one grid. 0 means no limit.',MaxBlocksPerPlayer:'0 means no limit.',MaxFloatingObjects:'Loose items before the oldest are removed. Lower helps performance.',
+InventorySizeMultiplier:'Character inventory size.',BlocksInventorySizeMultiplier:'Cargo container and block inventory size.',AssemblerSpeedMultiplier:'Higher builds components faster.',AssemblerEfficiencyMultiplier:'Higher uses less material per component.',RefinerySpeedMultiplier:'Higher refines ore faster.',WelderSpeedMultiplier:'Higher welds faster.',GrinderSpeedMultiplier:'Higher grinds faster.',HackSpeedMultiplier:'How fast enemy blocks can be ground down.',HarvestRatioMultiplier:'How much ore drilling gives.',
+EnvironmentHostility:'How often meteors fall.',EnableOxygen:'Characters need oxygen.',EnableOxygenPressurization:'Airtight rooms can be filled with oxygen. Costs some CPU on large grids.',EnableSunRotation:'Day and night cycle.',SunRotationIntervalMinutes:'Length of a day.',WeatherSystem:'Weather on planets.',EnableIngameScripts:'Allows programmable blocks. Scripts can slow the server down.',ExperimentalMode:'Needed for scripts, mods and high limits.',
+EnableSelectivePhysicsUpdates:'Runs physics only near players. Cut idle CPU use by about a third in our test, but ships moving with nobody nearby may freeze.',AdaptiveSimulationQuality:'Skips less important work when the server is overloaded.',SimplifiedSimulation:'Turns off production, power and similar systems.',PhysicsIterations:'More is more accurate and costs more CPU.',
+EnableEncounters:'Ships and stations that appear in space.',CargoShipsEnabled:'Neutral cargo ships pass by.',EnableDrones:'Pirate drones attack players.',MaxDrones:'Most pirate drones at once.',TotalBotLimit:'Most wolves, spiders and other bots at once.',EnableWolfs:'Wolves attack on Earth-like planets.',EnableSpiders:'Spiders attack on alien planets.',EnableEconomy:'Trading stations, contracts and space credits.',ProceduralDensity:'How many asteroids are generated. 0 gives none.',ProceduralSeed:'Decides the asteroid layout.',
+EnableRespawnShips:'Players can start in a drop pod.',EnableJetpack:'Characters can fly.',PermanentDeath:'A character that dies loses its identity and ownership.',SpawnWithTools:'New characters start with a welder, grinder and drill.',EnableCopyPaste:'Allows copy and paste in Creative.',EnableSpectator:'Allows the free camera.',Enable3rdPersonView:'Allows the camera outside the character.',DestructibleBlocks:'Blocks can be damaged.',ThrusterDamage:'Thruster flames damage what is behind them.',WeaponsEnabled:'Weapons can fire.',EnableVoxelDestruction:'Terrain can be destroyed.',EnableConvertToStation:'Ships can be turned into stations.',EnableSubgridDamage:'Grids can damage their own rotors, pistons and wheels.',EnableSupergridding:'Allows connecting large and small grids in unsupported ways.',
+TrashRemovalEnabled:'Removes abandoned grids that match the rules below.',StopGridsPeriodMin:'Stops grids that drift with nobody near.',BlockCountThreshold:'Grids with fewer blocks than this can be removed.',PlayerDistanceThreshold:'Only grids at least this far from players are removed, in metres.',VoxelTrashRemovalEnabled:'Resets terrain nobody has visited for a while.',PlayerCharacterRemovalThreshold:'Minutes before the character of a disconnected player is removed.',AFKTimeountMin:'0 never kicks.',
+ServerName:'Shown in the server browser.',WorldName:'Shown in the server browser. Empty uses the name of the world.',PauseGameWhenEmpty:'Stops simulating while nobody is online.',ServerPort:'Must also be published in compose.yaml.',SteamPort:'Must also be published in compose.yaml.',MessageOfTheDay:'Shown to players when they join.',GroupID:'Only members of this Steam group can join. 0 lets everybody in.',CrossPlatform:'Lets console players join. Limits which mods work.',IP:'0.0.0.0 listens on all addresses.',BlockTypeLimits:'The most blocks of a type each player can have. Key is the block type name, value the limit. Needs block limits turned on.',Administrators:'Steam IDs with admin rights.',Banned:'Steam IDs that cannot join.',Reserved:'Steam IDs that can join when the server is full.',
+SecurityKey:'Used by this page to control Torch. Changing it is safe.',EnableAnalytics:'Sends usage data to the Torch developers.',EnableWhitelist:'Only players on the whitelist can join.',LastSaveTime:'Written by the game.'};
+const E={GameMode:['Creative','Survival'],OnlineMode:['OFFLINE','PUBLIC','FRIENDS','PRIVATE'],EnvironmentHostility:['SAFE','NORMAL','CATACLYSM','CATACLYSM_UNREAL'],BlockLimitsEnabled:['NONE','GLOBALLY','PER_FACTION','PER_PLAYER'],NetworkType:['steam','eos']};
+const CAT={world:[['Basics',/^(SessionName|GameMode|OnlineMode|MaxPlayers|AutoSave|EnableSaving|MaxBackup|Description|ExperimentalMode|FamilySharing|LastSaveTime|AFK)/],
+  ['Performance',/^(ViewDistance|SyncDistance|MaxFloating|EnableSelectivePhysics|AdaptiveSim|SimplifiedSim|PhysicsIter|Prefetch|EnableIngameScripts|MaxProductionQueue)/],
+  ['Grid storage',/^GridStorage/],
+  ['Rates',/^(Inventory|BlocksInventory|Assembler|Refinery|Welder|Grinder|Hack|Harvest|CharacterSpeed|SpawnShipTime|EnvironmentDamage|FoodCons|InfiniteAmmo)/],
+  ['Limits',/PCU|^(BlockLimits|MaxGridSize|MaxBlocks|MaxFactions|LimitBlocks|MaxPlanets|BlockTypeLimits|EnablePcu|TotalBotLimit)/],
+  ['Clean-up',/Trash|^(StopGrids|BlockCount|PlayerDistance|OptimalGrid|PlayerInactivity|PlayerCharacterRemoval|Voxel(Player|Grid|Age)|RemoveOld|MaxCargoBags|BackpackDespawn|ScrapEnabled|TemporaryCont|ResetForage)/],
+  ['Encounters and creatures',/Encounter|Drone|^(CargoShips|EnableWolfs|EnableSpiders|EnableOrca|EnableContainerDrops|M\w+DropContainer|NPC)/],
+  ['Economy',/Econom|Contract|Bounty|^(TradeFactions|Stations|Reputation)/],
+  ['Environment',/Oxygen|Sun|Weather|Radiation|^(EnvironmentHostility|Procedural|Flora|Deposit|WorldSize|MinimumWorld|PredefinedAst|VoxelGenerator|RandomizeSeed|RealisticSound)/],
+  ['Players',/Respawn|Spectator|Jetpack|3rdPerson|Player|Blueprint|^(PermanentDeath|SpawnWith|AutoHealing|EnableCopy|EnableSurvivalBuffs|EnableReduced|OptimalSpawn|EnableResearch|EnableGoodBot|MaxHud|OffensiveW|EnableRecoil|EnableGamepad|EnableFaction|EnemyTarget)/],
+  ['Building and combat',/Damage|Voxel|Unsafe|FriendlyFire|^(Weapons|Destructible|EnableConvert|EnableSuper|ResetOwner|AdjustableMax|EnableShareInertia|AllowDamp|EnableJump|EnableRemoteBlock|BroadcastC)/]],
+ dedicated:[['Basics',/^(ServerName|WorldName|LoadWorld|MessageOfThe|GroupID|PauseGame|CrossPlatform|ConsoleComp)/],['Players',/^(Administrators|Banned|Reserved)$/],['Network',/^(IP|SteamPort|ServerPort|Network|RemoteApi|VerboseNet)/],['Restart and update',/^(Auto(Re|Up)|Watcher|ManualAction)/],['Chat',/Chat|Spam|SameMessage/]]};
+const secret=n=>/securitykey|token|salt|passwordhash/i.test(n);
+function human(n){const b=n.replace(/^_/,'').replace(/\[\d+\]$/,m=>' '+m.slice(1,-1));if(T[b])return T[b];let s=b.replace(/^Enable(?=[A-Z0-9])/,'').replace(/(?<=[a-z])Enabled$/,'').replace(/InMin$|Minutes$/,'(minutes)').replace(/InSeconds$/,'(seconds)').replace(/([a-z\d])([A-Z(])/g,'$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g,'$1 $2').replace(/_/g,' ');
+  return s.split(' ').map((w,i)=>/^[A-Z]{2,}$/.test(w)?w:i?w.toLowerCase():w[0].toUpperCase()+w.slice(1)).join(' ')}
+let files=[],fid='',fields=[],lists=[],edits=new Map(),listEd=new Map(),base='',rawOn=false,cat='',hist=[],keep=10,fgen=0;
+const sig=()=>JSON.stringify([[...edits].sort(),[...listEd].sort()]);const setDirty=()=>fid!==''&&sig()!==base;
+const liveW=()=>S&&S.world;
+async function loadFiles(quiet){try{files=await api('/api/files')}catch(e){if(!quiet)throw e;return}
+  const g=[['Server',files.filter(f=>f.ID==='dedicated')],['Worlds',files.filter(f=>f.ID.startsWith('world:')).sort((a,b)=>(b.ID==='world:'+liveW())-(a.ID==='world:'+liveW()))],['Plugins',files.filter(f=>f.ID.startsWith('plugin:'))],['Torch',files.filter(f=>/^torch/.test(f.ID))]];
+  $('files').replaceChildren(...g.flatMap(([t,l])=>l.length?[t?h('h3',{},t):null,...l.map(f=>h('button',{'aria-current':f.ID===fid?'true':null,onclick:()=>{location.hash='settings/'+enc(f.ID)}},f.ID==='dedicated'||f.ID==='torch'?'General':fileName(f.ID).replace(/^\w+: /,'')))]:[]).filter(Boolean))}
+async function openFile(id){if(id===fid&&fields.length)return;const g=++fgen;const [j,l]=await Promise.all([api('/api/fields?id='+enc(id)),api('/api/lists?id='+enc(id))]);if(g!==fgen)return;
+  if(id!==fid){openEnt.clear();cat='';$('fq').value=''}fid=id;fields=j.fields||[];lists=l||[];hist=j.history||[];keep=j.keep||10;rawOn=!!j.rawStaged;edits=new Map();listEd=new Map();
+  fields.forEach(f=>{if(f.Staged!=null)edits.set(f.Path,f.Staged)});lists.forEach(x=>{if(x.HasStaged)listEd.set(x.Path,x.Staged||[])});base=sig();
+  if(id==='dedicated'){const p=fields.find(f=>f.Name==='ServerPort'),n=fields.find(f=>f.Name==='ServerName');if(p&&p.Value)portN=p.Value;if(n&&n.Value)$('brand').textContent=n.Value;showAddr()}
+  await loadFiles(true);drawForm();bars();drawServer().catch(()=>{})}
+const catOf=n=>{const c=CAT[fid.split(':')[0]];if(!c)return'Settings';const x=c.find(([,re])=>re.test(n));return x?x[0]:'Other'};
+function drawForm(){const isW=fid.startsWith('world:');$('fTitle').textContent=fid==='dedicated'?'Server settings':fileName(fid).replace(/^World: /,'');
+  $('fNote').textContent=isW?(fid==='world:'+liveW()?'Settings of the world the server loads':'This world is not loaded'):fid==='dedicated'?'Name, players and network. Gameplay settings belong to each world.':'';
+  $('rawlock').hidden=!rawOn;$('rawlock').replaceChildren(h('p',{},'A complete replacement of this file is waiting for the next start, so single settings are locked. Use Review to discard it.'));
+  const all=[...fields.map(f=>({n:f.Name,f})),...lists.map(l=>({n:l.Name,l}))],cnt=new Map();all.forEach(x=>{x.c=catOf(x.n);cnt.set(x.c,(cnt.get(x.c)||0)+1);x.ch=x.f?edits.has(x.f.Path):listEd.has(x.l.Path)});
+  const order=(CAT[fid.split(':')[0]]||[]).map(x=>x[0]).concat('Other','Settings').filter(c=>cnt.has(c)),nch=all.filter(x=>x.ch).length,q=$('fq').value.trim().toLowerCase();
+  if(!cat||(cat!=='*'&&!cnt.has(cat))||(cat==='*'&&!nch))cat=order[0];
+  $('chips').hidden=order.length<2&&!nch;$('chips').replaceChildren(...order.map(c=>chip(c,c)),...(nch?[chip('*','Changed ('+nch+')')]:[]));
+  let l=all.filter(x=>q?(x.n+' '+label(x.n,(x.f||x.l).Label)+' '+(D[x.n]||(x.f||x.l).Desc||'')).toLowerCase().includes(q):cat==='*'?x.ch:x.c===cat);
+  const re=(CAT[fid.split(':')[0]]||[]).find(x=>x[0]===cat);if(re&&!q&&cat==='Basics'){const o=re[1].source.match(/\((.*)\)/)[1].split('|');const r=x=>o.findIndex(p=>x.n.startsWith(p));l.sort((a,b)=>r(a)-r(b))}
+  $('form').hidden=rawOn;$('form').replaceChildren(...(l.length?l.map(x=>x.f?fieldRow(x.f):listRow(x.l)):[h('p',{class:'empty'},q?'No setting matches "'+$('fq').value+'".':'This file has no settings yet.')]))}
+const chip=(c,t)=>h('button',{'aria-pressed':String(cat===c&&!$('fq').value),onclick:()=>{cat=c;$('fq').value='';drawForm()}},t);
+const isNum=v=>/^-?\d+(\.\d+)?$/.test(v),numF=f=>f.Kind&&f.Kind!=='raw'?/int|num/.test(f.Kind)&&isNum(f.Value):isNum(f.Value);
+function fieldRow(f){const id='f-'+f.Path,box=h('div',{class:'fr'}),bool=!f.Unset&&/^(true|false)$/.test(f.Value),cur=()=>edits.has(f.Path)?edits.get(f.Path):f.Value;let inp;
+  const upd=()=>{const c=edits.has(f.Path);box.className='fr'+(c?' ch':'')+(bool?' bool':'');const w=box.querySelector('.was');if(w)w.remove();if(c)box.append(h('div',{class:'was'},'Now: '+(f.Unset?'not set':f.Value===''?'(empty)':show(f.Name,f.Value)),h('button',{onclick:()=>{edits.delete(f.Path);bool?inp.checked=f.Value==='true':inp.value=f.Value;check();upd();bars()}},'Undo')))};
+  const opts=E[f.Name]||f.Options;const check=()=>{if(!bool&&!f.Unset&&numF(f))inp.setAttribute('aria-invalid',!isNum(inp.value.trim()))};
+  const set=v=>{if(v===f.Value)edits.delete(f.Path);else edits.set(f.Path,v);check();upd();bars()};
+  if(f.Name==='LoadWorld')inp=h('a',{href:'#worlds',id,style:'text-align:right;overflow-wrap:anywhere'},(cur().split(/[\\/]/).pop()||'None')+' (change under Worlds)');
+  else if(f.Unset){inp=control({Kind:f.Kind,Options:f.Options},f,cur()||null,set,label(f.Name,f.Label));inp.id=id;if(inp.options&&inp.options[0].value)inp.prepend(h('option',{value:''},'Default'));if(!inp.options)inp.placeholder='Not set'}
+  else if(bool)inp=h('input',{type:'checkbox',class:'sw',id,checked:cur()==='true',onchange:()=>set(String(inp.checked))});
+  else if(opts){const o=opts.includes(cur())?opts:opts.concat(cur());inp=h('select',{id,onchange:()=>set(inp.value)},o.map(v=>h('option',{value:v},v===v.toUpperCase()?(v[0]+v.slice(1).toLowerCase()).replace(/_/g,' '):v)));inp.value=cur()}
+  else inp=h(f.Value.includes('\n')?'textarea':'input',{id,rows:f.Value.includes('\n')?6:null,type:secret(f.Name)?'password':f.Value.includes('\n')?null:'text',autocomplete:'off',spellcheck:'false',inputmode:numF(f)?'decimal':null,value:cur(),oninput:()=>set(inp.value)});
+  const d=D[f.Name];box.append(h('div',{},h('label',{for:id,title:f.Path},label(f.Name,f.Label)),h('div',{class:'d'},d||f.Desc||f.Name)),h('div',{class:'c'},inp));check();upd();return box}
+const label=(n,l)=>T[n]||l||human(n);
+function listRow(l){const box=h('div',{class:'list'}),name=label(l.Name,l.Label);
+  const cur=()=>listEd.has(l.Path)?listEd.get(l.Path):l.Items||[];
+  const store=n=>{const o=l.Items||[];if(n.length===o.length&&n.every((x,i)=>x===o[i]))listEd.delete(l.Path);else listEd.set(l.Path,n);state();bars()};
+  const cnt=h('span',{class:'dim'}),was=h('div',{class:'was',style:'margin-top:8px'},'Changed',h('button',{onclick:()=>{listEd.delete(l.Path);draw();bars()}},'Undo'));
+  const state=()=>{const n=cur().length;cnt.textContent=n===1?'1 entry':n+' entries';const c=listEd.has(l.Path);box.className='list'+(c?' ch':'');was.hidden=!c};
+  const head=()=>[h('b',{title:l.Path},name),' ',cnt,h('div',{class:'d dim',style:'font-size:13px'},D[l.Name]||l.Desc||l.Name)];
+  const draw=()=>{const sh=!l.Scalar&&shapeOf(l),root=sh&&parseX(cur().join(''));
+    if(root){const ind='  '.repeat(l.Path.split('/').length),orig=new Map((l.Items||[]).map(x=>{const r=parseX(x);return[r?writeX(r.firstElementChild,ind):x,x]}));
+      const save=()=>{store([...root.children].map(e=>{const x=writeX(e,ind);return orig.has(x)?orig.get(x):x}))};
+      box.replaceChildren(...head(),entries(root,{ItemName:l.ItemName,Item:sh},save,name,l.Path),was)}
+    else{const it=cur(),set=n=>{store(n);draw()};let ni;const add=()=>{const v=ni.value.trim();if(v){set(it.concat(v));box.querySelector('.new').focus()}};
+      ni=l.Scalar?h('input',{class:'new',placeholder:'Add to the list','aria-label':'Add to '+name,onkeydown:e=>{if(e.key==='Enter')add()}}):h('textarea',{class:'new',rows:3,placeholder:'One entry as XML'+(l.ItemName?': <'+l.ItemName+'>…</'+l.ItemName+'>':'. Copy the format from the plugin documentation.'),'aria-label':'Add to '+name});
+      box.replaceChildren(...head(),...it.map((v,i)=>{const e=h(l.Scalar&&!v.includes('\n')?'input':'textarea',{value:v,rows:l.Scalar&&!v.includes('\n')?null:4,'aria-label':name+' '+(i+1),spellcheck:'false',onchange:()=>{const n=it.slice();n[i]=e.value;set(n)}});return h('div',{class:'li'},e,h('button',{class:'danger',onclick:()=>{const n=it.slice();n.splice(i,1);set(n)}},'Remove'))}),
+        h('div',{class:'li'},ni,h('button',{onclick:add},'Add')),was)}
+    state()};draw();return box}
+
+// ---------- list entries as forms ----------
+// Entries are edited as XML elements, so anything the form does not show stays in the file.
+// Shapes ({Kind,Fields,Item,ItemName,Options}) come from the plugin (schema.go), or from the existing entries.
+const simple=k=>!['object','list','raw'].includes(k),timeRe=/^(\d+\.)?([01]?\d|2[0-3]):[0-5]?\d(:[0-5]?\d(\.\d+)?)?$/;
+function parseX(s){const d=new DOMParser().parseFromString('<r xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">'+s+'</r>','text/xml'),r=d.documentElement;
+  if(d.getElementsByTagName('parsererror').length)return null;
+  return[...r.querySelectorAll('*')].some(e=>e.children.length&&[...e.childNodes].some(n=>(n.nodeType===3||n.nodeType===4)&&n.data.trim()))?null:r}
+const escX=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+function writeX(e,ind){const t='<'+e.nodeName+[...e.attributes].map(a=>' '+a.name+'="'+escX(a.value).replace(/"/g,'&quot;')+'"').join(''),k=[...e.childNodes].filter(n=>n.nodeType===1||n.nodeType===8);
+  if(!k.length)return e.textContent===''?t+' />':t+'>'+escX(e.textContent)+'</'+e.nodeName+'>';
+  return t+'>'+(e.children.length?'':escX(e.textContent))+k.map(n=>'\n'+ind+'  '+(n.nodeType===1?writeX(n,ind+'  '):'<!--'+n.data+'-->')).join('')+'\n'+ind+'</'+e.nodeName+'>'}
+function infer(els){const kids=els.flatMap(e=>[...e.children]),at=[...new Set(els.flatMap(e=>[...e.attributes].map(a=>a.name)).filter(n=>!/^(xmlns|xsi:|xsd:)/.test(n)))],plural=n=>/[^s]s$/i.test(n);
+  if(!kids.length&&!at.length){const v=els.map(e=>e.textContent.trim()).filter(Boolean);return{Kind:!v.length?els.every(e=>plural(e.localName))?'raw':'text':v.every(x=>/^(true|false)$/.test(x))?'bool':v.every(x=>/^\d\d:\d\d:\d\d$/.test(x))?'time':'text'}}
+  if(!kids.length&&els.some(e=>e.textContent.trim()))return{Kind:'raw'};
+  const names=[...new Set(kids.map(k=>k.localName))],multi=els.some(e=>new Set([...e.children].map(k=>k.localName)).size<e.children.length);
+  if(!at.length&&names.length===1&&(multi||els.every(e=>plural(e.localName))))return{Kind:'list',ItemName:names[0],Item:infer(kids)};
+  if(multi)return{Kind:'raw'};
+  return{Kind:'object',Fields:[...at.map(n=>({Name:n,Attr:true,Shape:{Kind:'text'}})),...names.map(n=>({Name:n,Shape:infer(kids.filter(k=>k.localName===n))}))]}}
+function shapeOf(l){let s=l.Shape;if(!s){const r=parseX((l.Items||[]).join(''));s=r&&r.children.length?infer([...r.children]):null}return s&&s.Kind==='object'&&l.ItemName?s:null}
+const kid=(e,n)=>[...e.children].find(k=>k.localName===n),nil=e=>[...e.attributes].some(a=>a.localName==='nil'&&a.value==='true');
+const getV=(e,p)=>{if(p.Attr)return e.getAttribute(p.Name);const k=kid(e,p.Name);return!k||nil(k)?null:k.textContent};
+function attach(e,p,k,sh){const i=sh.Fields.indexOf(p),before=sh.Fields.slice(0,i).map(f=>kid(e,f.Name)).filter(Boolean);const last=before.sort((a,b)=>a.compareDocumentPosition(b)&4?-1:1).pop();if(last)last.after(k);else e.prepend(k)}
+const make=(e,n)=>e.ownerDocument.createElementNS(null,n);
+// An empty value removes the element: the plugin then uses its own default instead of failing on "".
+function setV(e,p,v,sh){if(p.Attr){if(v==='')e.removeAttribute(p.Name);else e.setAttribute(p.Name,v);return}let k=kid(e,p.Name);if(v===''){if(k)k.remove();return}
+  if(!k){k=make(e,p.Name);attach(e,p,k,sh)}[...k.attributes].filter(a=>a.localName==='nil').forEach(a=>k.removeAttributeNode(a));k.textContent=v}
+const wrong=(k,v)=>!v?'':k==='time'&&!timeRe.test(v)?'must be a time such as 00:05:00':k==='int'&&!/^-?\d+$/.test(v)?'must be a whole number':k==='num'&&!/^-?\d+(\.\d+)?(e[+-]?\d+)?$/i.test(v)?'must be a number':'';
+function problem(e,sh){if(sh.Kind==='object')for(const p of sh.Fields){if(simple(p.Shape.Kind)){const w=wrong(p.Shape.Kind,getV(e,p));if(w)return label(p.Name,p.Label)+' '+w}else{const k=kid(e,p.Name),w=k&&problem(k,p.Shape);if(w)return w}}
+  if(sh.Kind==='list')for(const k of e.children){const w=k.localName!==sh.ItemName?'':simple(sh.Item.Kind)?wrong(sh.Item.Kind,k.textContent):problem(k,sh.Item);if(w)return w}
+  return''}
+const longText=(p,v)=>(v||'').includes('\n')||/response|message|description|motd|body/i.test(p.Name)&&!/url|link/i.test(p.Name);
+function control(k,p,v,set,name){const base={'aria-label':name,spellcheck:'false',autocomplete:'off'};
+  if(k.Kind==='bool'&&v!==null&&!p.Unset)return h('input',{type:'checkbox',class:'sw','aria-label':name,checked:v==='true'||v==='1',onchange:e=>set(String(e.target.checked))});
+  if(k.Kind==='bool'||k.Kind==='enum'){const o=k.Kind==='bool'?['true','false']:k.Options.includes(v)||v===null?k.Options:k.Options.concat(v);const s=h('select',{'aria-label':name,onchange:()=>set(s.value)},v===null?h('option',{value:''},'Default'):null,o.map(x=>h('option',{value:x},k.Kind==='bool'?x==='true'?'On':'Off':human(x))));s.value=v||'';return s}
+  const chk=e=>{const w=wrong(k.Kind,e.value.trim());e.setAttribute('aria-invalid',!!w);e.title=w?name+' '+w:''},trim=k.Kind!=='text';
+  const e=h(k.Kind==='text'&&longText(p,v)?'textarea':'input',{...base,value:v||'',rows:longText(p,v)?Math.min(12,Math.max(3,(v||'').split('\n').length)):null,inputmode:/int|num/.test(k.Kind)?'decimal':null,placeholder:k.Kind==='time'?'HH:MM:SS':trim?'Default':null,type:secret(p.Name)?'password':null,oninput:()=>{chk(e);set(trim?e.value.trim():e.value)}});chk(e);return e}
+// a value the schema cannot describe is still plain text when the element has no children
+const kindOf=(e,p)=>{if(p.Shape.Kind!=='raw')return p.Shape;const k=!p.Attr&&kid(e,p.Name);return k&&!k.children.length?{Kind:'text'}:p.Shape};
+function formOf(e,sh,changed){const skipped=[];const out=sh.Fields.filter(p=>!p.Hidden).map(p=>{const s=kindOf(e,p),name=label(p.Name,p.Label),info=[h('span',{class:'l'},name),p.Desc?h('div',{class:'d'},p.Desc):null];
+    if(simple(s.Kind))return h('div',{class:'er'},h('div',{},info),h('div',{class:'c'},control(s,p,getV(e,p),v=>{setV(e,p,v,sh);changed()},name)));
+    if(s.Kind==='raw'){if(kid(e,p.Name))skipped.push(name);return null}
+    let k=kid(e,p.Name);const inner=()=>{if(!k.parentNode)attach(e,p,k,sh);changed()};if(!k)k=make(e,p.Name);
+    return h('div',{class:'sub'},info,s.Kind==='list'?entries(k,s,inner,name):h('div',{class:'form2'},formOf(k,s,inner)))});
+  if(skipped.length)out.push(h('p',{class:'d'},'Only editable as XML: '+skipped.join(', ')+'.'));return out.filter(Boolean)}
+function titleOf(e,sh){const t=sh.Fields.filter(p=>!p.Hidden&&kindOf(e,p).Kind==='text'&&(getV(e,p)||'').trim()&&!secret(p.Name));for(const re of[/^(display)?name$/i,/^title$/i,/^(command|key|id)$/i]){const p=t.find(x=>re.test(x.Name));if(p)return p}return t[0]}
+function subOf(e,sh,t){const o=[];sh.Fields.forEach(p=>{if(p===t||p.Hidden||secret(p.Name))return;const n=label(p.Name,p.Label),k=p.Shape.Kind;
+    if(k==='list'){const c=kid(e,p.Name),x=c?c.children.length:0;if(x)o.push(x+' '+(x===1?n.replace(/s$/,''):n).toLowerCase());return}
+    if(!simple(k))return;const v=(getV(e,p)||'').trim();if(!v||v==='false'||/^[0:.]+$/.test(v))return;o.push(k==='bool'?n:n+': '+(k==='enum'?human(v):v.length>40?v.slice(0,40)+'…':v))});return o.slice(0,5).join(' · ')}
+const openEnt=new Map(); // list path -> positions of the open entries, kept when the page is redrawn
+function entries(root,ls,changed,name,path){const box=h('div',{class:'ents'}),it=ls.Item,one=name.replace(/ies$/,'y').replace(/([^s])s$/,'$1').toLowerCase(),isOpen=new Set(),all=()=>[...root.children];
+  const cols=it.Kind==='object'?it.Fields.filter(p=>!p.Hidden):null,table=cols&&cols.length<=3&&cols.every(p=>simple(p.Shape.Kind));
+  if(path)(openEnt.get(path)||[]).forEach(i=>root.children[i]&&isOpen.add(root.children[i]));const keepOpen=()=>{if(path)openEnt.set(path,all().map((e,i)=>isOpen.has(e)?i:-1).filter(i=>i>=0))};
+  const redo=()=>{keepOpen();changed();draw()},focus=(i,sel)=>{const x=box.querySelectorAll(':scope>.ent')[i],f=x&&x.querySelector(sel);if(f)f.focus()};
+  const move=(e,d)=>{const s=d<0?e.previousElementSibling:e.nextElementSibling;if(!s)return;d<0?s.before(e):s.after(e);redo();focus(all().indexOf(e),d<0?'.up':'.down')};
+  const drop=e=>{const i=all().indexOf(e);e.remove();redo();focus(Math.min(i,all().length-1),'button')};
+  const arrows=(e,i,n)=>[h('button',{class:'up','aria-label':'Move up',title:'Move up',disabled:i===0,onclick:()=>move(e,-1)},'↑'),h('button',{class:'down','aria-label':'Move down',title:'Move down',disabled:i===n-1,onclick:()=>move(e,1)},'↓')];
+  const asXml=async e=>{const t=h('textarea',{rows:16,class:'mono',spellcheck:'false',value:writeX(e,''),style:'width:100%','aria-label':'Entry as XML'});await ask('Edit as XML',t,[{label:'Use this',run:async()=>{const r=parseX(t.value);if(!r||r.children.length!==1){toast('This must be one well-formed XML element.',true);return false}if(r.firstElementChild.nodeName!==ls.ItemName){toast('The element must be <'+ls.ItemName+'>.',true);return false}const x=root.ownerDocument.importNode(r.firstElementChild,true);if(isOpen.has(e))isOpen.add(x);e.replaceWith(x);redo()}}],true)};
+  const known=e=>e.localName===ls.ItemName;
+  const odd=e=>h('div',{class:'ent'},h('div',{class:'odd'},h('b',{},'Unknown entry <'+e.nodeName+'>'),h('p',{class:'d'},'This list holds <'+ls.ItemName+'> entries, so the plugin ignores this one and drops it the next time it saves its settings.'),h('pre',{},writeX(e,'')),h('button',{class:'danger',onclick:()=>drop(e)},'Remove')));
+  const row=(e,i,n)=>h('div',{class:'ent tr'},cols?cols.map(p=>control(p.Shape,p,getV(e,p),v=>{setV(e,p,v,it);changed()},label(p.Name,p.Label)+' '+(i+1))):control(it,{Name:ls.ItemName},e.textContent,v=>{e.textContent=v;changed()},one+' '+(i+1)),h('span',{class:'act'},arrows(e,i,n),h('button',{class:'danger','aria-label':'Remove',title:'Remove',onclick:()=>drop(e)},'✕')));
+  const card=(e,i,n)=>{const tt=h('b'),st=h('span',{class:'d'}),d=h('div',{class:'ent card'}),body=h('div',{class:'body'}),btn=h('button',{class:'eh',onclick:()=>{isOpen.has(e)?isOpen.delete(e):isOpen.add(e);keepOpen();show()}},h('span',{class:'tri','aria-hidden':'true'},'▸'),h('span',{class:'grow'},tt,st));
+    const text=()=>{const t=titleOf(e,it);tt.textContent=t?getV(e,t).trim().split('\n')[0]:'New '+one;st.textContent=subOf(e,it,t)};
+    const show=()=>{const o=isOpen.has(e);d.classList.toggle('open',o);btn.setAttribute('aria-expanded',o);body.hidden=!o;if(o&&!body.firstChild)body.append(...formOf(e,it,()=>{text();changed()}),h('div',{class:'foot2'},arrows(e,i,n),h('button',{onclick:()=>{const c=e.cloneNode(true);e.after(c);isOpen.delete(e);isOpen.add(c);redo();focus(i+1,'input,select')}},'Duplicate'),h('button',{onclick:()=>asXml(e)},'Edit as XML'),h('span',{class:'grow'}),h('button',{class:'danger',onclick:()=>drop(e)},'Remove')))};
+    text();show();d.append(btn,body);return d};
+  const useTable=table||!cols;
+  const draw=()=>{const l=all(),w=cols?cols.map(p=>p.Shape.Kind==='text'?'minmax(0,1fr)':'130px').join(' ')+' auto':'minmax(0,1fr) auto';box.style.setProperty('--cols',w);
+    box.replaceChildren(...(useTable&&cols&&l.some(known)?[...cols.filter(p=>p.Desc).map(p=>h('div',{class:'d'},label(p.Name,p.Label)+': '+p.Desc)),h('div',{class:'tr th'},cols.map(p=>h('span',{class:'l'},label(p.Name,p.Label))),h('span',{class:'act sp','aria-hidden':'true'}))]:[]),
+      ...l.map((e,i)=>!known(e)?odd(e):useTable?row(e,i,l.length):card(e,i,l.length)),
+      h('button',{class:'addb',onclick:()=>{const e=make(root,ls.ItemName);root.append(e);isOpen.add(e);redo();focus(all().length-1,'input,select,textarea')}},'+ Add '+one))};
+  draw();return box}
+// server password (dedicated config) and world description (that world's Sandbox.sbc); see server.go
+async function drawServer(){const box=$('srv'),isW=fid.startsWith('world:'),wn=isW?fid.slice(6):'';box.hidden=!(fid==='dedicated'||isW)||rawOn;if(box.hidden)return;
+  const j=await api('/api/server'+(isW?'?world='+enc(wn):'')),st=j.Staged||{};
+  const row=(title,desc,ctl)=>h('div',{class:'fr'},h('div',{},h('label',{},title),h('div',{class:'d'},desc)),h('div',{class:'c',style:'display:flex;gap:6px;align-items:flex-start;flex-wrap:wrap;justify-content:flex-end'},ctl));
+  const stage=body=>guard(async()=>{await put('/api/server'+(isW?'?world='+enc(wn):''),body);toast('Saved. It takes effect at the next start.');await loadPending();await drawServer()});
+  if(!isW){const pw=h('input',{type:'password',autocomplete:'new-password',spellcheck:'false',placeholder:'New password','aria-label':'New server password'});
+    box.replaceChildren(row('Server password',(j.PasswordSet?'A password is set.':'No password is set, anyone can join.')+(st.Password==='set'?' A new one is waiting for the next start.':st.Password==='clear'?' Removing it is waiting for the next start.':'')+' Only a hash is stored.',
+      [pw,h('button',{class:'pri',onclick:guard(async()=>{if(!pw.value)throw new Error('Type a password first.');await stage({Password:pw.value})()})},'Set password'),
+       j.PasswordSet||st.Password==='set'?h('button',{class:'danger',onclick:stage({Password:''})},'Remove'):null]));return}
+  const pend=st.Description!==undefined&&st.World===wn;
+  const desc=h('textarea',{rows:3,spellcheck:'false','aria-label':'World description',disabled:!j.DescriptionFound,style:'width:100%',value:pend?st.Description:j.Description||''});
+  box.replaceChildren(row('Description',j.DescriptionFound?'Shown in the server browser. It is stored in the world file.'+(pend?' A new one is waiting for the next start.':''):'This world has no description entry.',
+    [desc,h('button',{disabled:!j.DescriptionFound,onclick:()=>stage({Description:desc.value})()},'Save description')]))}
+$('fq').oninput=drawForm;
+async function saveSettings(note){if(document.querySelector('#form .fr [aria-invalid=true]')||fields.some(f=>edits.has(f.Path)&&numF(f)&&!isNum(edits.get(f.Path).trim())))throw new Error('Some settings need a number. They are outlined in red; see the Changed filter.');
+  for(const f of fields){const w=f.Unset&&edits.has(f.Path)&&wrong(f.Kind,edits.get(f.Path));if(w)throw new Error(label(f.Name,f.Label)+' '+w+'.')}
+  for(const l of lists){const s=!l.Scalar&&listEd.has(l.Path)&&shapeOf(l);if(s)for(const x of listEd.get(l.Path)){const r=!(l.Items||[]).includes(x)&&parseX(x),e=r&&r.firstElementChild;if(!e||e.localName!==l.ItemName)continue;const w=problem(e,s);if(w){const t=titleOf(e,s);throw new Error(label(l.Name,l.Label)+(t?', "'+getV(e,t).split('\n')[0]+'"':'')+': '+w+'.')}}}
+  await put('/api/staged?id='+enc(fid),{Changes:[...edits].map(([Path,Value])=>({Path,Value:numF(fields.find(f=>f.Path===Path))?Value.trim():Value})),Label:note||'',Keep:keep});await put('/api/lists?id='+enc(fid),{Lists:Object.fromEntries(listEd)});
+  await reopen();await loadPending()}
+async function reopen(){const id=fid;fields=[];const c=cat;await openFile(id);cat=c;drawForm()}
+// save bar: shown only while there are edits that are not saved
+function bars(){bar('p-settings',setDirty(),saveSettings,async()=>{await reopen()},true);bar('p-mods',modDirty(),saveMods,()=>loadMods())}
+function bar(pageId,on,save,undo,named){const p=$(pageId);let b=p.querySelector('.savebar');if(!on){if(b)b.remove();return}if(b)return;const nm=named?h('input',{placeholder:'Name this change (optional)',maxlength:80,'aria-label':'Name this change'}):null;
+  const go=async then=>{await save(nm&&nm.value);if(then){await restart()}else toast('Saved. It takes effect at the next start.')};
+  b=h('div',{class:'savebar'},h('b',{class:'grow'},'Unsaved changes'),nm,h('button',{onclick:guard(undo)},'Discard'),h('button',{onclick:guard(async()=>{if(await confirmRestart('Your changes are saved and applied. '))await go(true)})},'Save and restart'),h('button',{class:'pri',onclick:guard(()=>go(false))},'Save for next start'));p.append(b)}
+async function reloadForms(){if(fid&&!setDirty())await reopen().catch(()=>{});if(!modDirty())await loadMods().catch(()=>{});if(page==='worlds')loadWorlds();if(page==='plugins')loadPlugins()}
+$('bRaw').onclick=guard(async()=>{if(setDirty())throw new Error('Save or discard your unsaved changes first.');const j=await api('/api/raw?id='+enc(fid));rawEdit(j.Staged?j.Staged.Content:j.Active)});
+async function rawEdit(text){const ta=h('textarea',{rows:26,spellcheck:'false',value:text,'aria-label':'File contents'});
+  const v=await ask('Edit '+fileName(fid)+' as XML',[h('p',{class:'dim',style:'margin-bottom:10px'},'This replaces the whole file at the next start, along with other waiting changes to it. Only the XML syntax is checked, not the values.'),ta],[{label:'Save for next start',value:1,run:async()=>{try{await put('/api/raw?id='+enc(fid),{Content:ta.value,Label:'',Keep:keep})}catch(e){toast(e.message,true);return false}}}],true);
+  if(v){toast('Saved. It takes effect at the next start.');await reopen();await loadPending()}}
+$('bHist').onclick=guard(async()=>{const j=await api('/api/raw?id='+enc(fid)),src={baseline:'Original file',fields:'Settings changed',lists:'List changed',mods:'Mods changed',raw:'Edited as XML',restore:'Restored'};let after=null;
+  const kp=h('input',{type:'number',min:1,max:500,value:keep,style:'width:70px','aria-label':'Versions to keep',onchange:()=>{keep=Math.max(1,+kp.value||10)}});
+  const snaps=(j.Snapshots||[]).map(s=>h('div',{class:'line'},h('div',{class:'grow'},h('b',{},s.Source!=='baseline'&&s.Label||src[s.Source]||s.Source),' ',s.Good?h('span',{class:'tag ok'},'Worked'):null,h('div',{class:'dim'},when(s.Time))),
+    h('button',{onclick:guard(async e=>{after=await api('/api/snapshot?id='+enc(fid)+'&ts='+enc(s.Ts));after=typeof after==='string'?after:'';e.target.closest('dialog').close()})},'Open'),
+    h('button',{onclick:guard(async e=>{const d=e.target.closest('dialog');await post('/api/snapshot/restore?id='+enc(fid)+'&ts='+enc(s.Ts));d.close();toast('This version is restored at the next start.');await reopen();await loadPending()})},'Restore')));
+  const sets=hist.filter(x=>x.Count).map(x=>h('div',{class:'line'},h('div',{class:'grow'},h('b',{},x.Label||plural(x.Count,'change')),' ',x.Applied?null:h('span',{class:'tag'},'Never applied'),h('div',{class:'dim'},when(x.SavedAt)+(x.Label?', '+plural(x.Count,'change'):''))),
+    h('button',{onclick:guard(async e=>{const d=e.target.closest('dialog'),it=await api('/api/iteration?id='+enc(fid)+'&ts='+enc(x.Ts));edits=new Map();(it.Changes||[]).forEach(c=>{const f=fields.find(y=>y.Path===c.Path);if(f&&f.Value!==c.Value)edits.set(c.Path,c.Value)});d.close();cat=edits.size?'*':cat;drawForm();bars();toast(edits.size?'Loaded into the form. Save to use it.':'These values are already in use.')})},'Load into form')));
+  await ask('History of '+fileName(fid),[h('p',{class:'dim'},'Complete copies of the file, made each time the server started with changes. "Worked" means the server ran with it.'),h('div',{},snaps.length?snaps:h('p',{class:'empty'},'No versions yet.')),
+    sets.length?h('details',{style:'margin-top:14px'},h('summary',{},'Saved sets of changes ('+sets.length+')'),sets):'',h('p',{class:'dim',style:'margin-top:14px'},'Keep the latest ',kp,' versions. Used the next time you save.')],[],true);if(after!==null)rawEdit(after)});
+
+// ---------- mods ----------
+let mods=[],mLive=[],mBase='';const mId=()=>$('mworld').value,mSig=()=>mods.map(m=>m.ID).join(),modDirty=()=>!!mId()&&mSig()!==mBase;let mPrev='';
+async function loadMods(){const l=(files.length?files:await api('/api/files')).filter(f=>f.ID.startsWith('world:')).map(f=>f.ID);const want=l.includes(mId())?mId():l.includes('world:'+liveW())?'world:'+liveW():l[0];
+  $('mworld').replaceChildren(...l.map(w=>h('option',{value:w},w.slice(6)+(w==='world:'+liveW()?' (loaded)':''))));if(!want){$('mlist').replaceChildren(h('p',{class:'empty'},'Upload a world first.'));return}
+  $('mworld').value=mPrev=want;const j=await api('/api/mods?id='+enc(want));mLive=j.active||[];mods=(j.staged||('savedAt' in j?[]:mLive)).map(x=>({...x}));mBase=mSig();drawMods()}
+function drawMods(){const live=new Set(mLive.map(m=>m.ID)),mv=(i,d)=>{const t=mods.splice(i,1)[0];mods.splice(i+d,0,t);drawMods();const b=$('mlist').children[i+d].querySelectorAll('button')[d<0?0:1];if(!b.disabled)b.focus()};
+  $('mlist').replaceChildren(...(mods.length?mods.map((m,i)=>h('div',{class:'item'},h('span',{class:'n num'},i+1),h('div',{class:'t'},/^\d+$/.test(m.ID)?h('a',{href:'https://steamcommunity.com/sharedfiles/filedetails/?id='+m.ID,target:'_blank',rel:'noopener'},m.Friendly||'Unnamed mod'):m.Friendly||m.ID,' ',live.has(m.ID)?null:h('span',{class:'tag wait'},'New'),h('div',{class:'dim mono'},m.ID)),
+    h('button',{class:'icon',disabled:i===0,'aria-label':'Move up',onclick:()=>mv(i,-1)},'↑'),h('button',{class:'icon',disabled:i===mods.length-1,'aria-label':'Move down',onclick:()=>mv(i,1)},'↓'),h('button',{class:'danger',onclick:()=>{mods.splice(i,1);drawMods()}},'Remove'))):[h('p',{class:'empty'},'This world has no mods. Paste a Workshop link above to add one.')]));bars()}
+async function saveMods(){await put('/api/mods?id='+enc(mId()),{Mods:mods});await loadMods();await loadPending()}
+$('mAdd').onclick=guard(async()=>{const q=$('madd').value.trim();if(!q)return;$('mAdd').disabled=true;try{const r=await api('/api/mods/lookup?q='+enc(q));const bad=[];let n=0;(r||[]).forEach(x=>{if(x.Warning&&x.Warning!=='no answer from Steam'){bad.push(x.ID+': '+x.Warning);return}if(mods.some(m=>m.ID===x.ID))return;mods.push({ID:x.ID,Friendly:x.Friendly||''});n++});
+  $('madd').value='';drawMods();if(bad.length)toast('Not added: '+bad.join('; '),true);else if(!n)toast('Already in the list.')}finally{$('mAdd').disabled=false}});
+$('madd').onkeydown=e=>{if(e.key==='Enter')$('mAdd').click()};
+$('mworld').onchange=guard(async()=>{const to=mId();$('mworld').value=mPrev;if(modDirty()&&!await ask('Discard unsaved mod changes?',h('p',{},'The changes to '+mPrev.slice(6)+' are not saved.'),[{label:'Discard',value:1,cls:'pri danger'}]))return;$('mworld').value=to;await loadMods()});
+
+// ---------- plugins ----------
+async function loadPlugins(){const l=await api('/api/plugins')||[];$('plist').replaceChildren(...(l.length?l.map(p=>{const c=h('input',{type:'checkbox',class:'sw',checked:p.Enabled,disabled:p.Protected,'aria-label':'Use '+p.Name,onchange:guard(async()=>{try{await post('/api/plugins/toggle?file='+enc(p.File)+'&enable='+(c.checked?1:0))}finally{await loadPlugins();refresh()}})});
+  return h('div',{class:'item'},c,h('div',{class:'t'},h('b',{},p.Name),' ',h('span',{class:'dim'},p.Version),h('div',{class:'dim'},p.Protected?'Required by this page':p.Enabled?'':'Off')),p.Config?h('a',{class:'btn',href:'#settings/'+enc(p.Config)},'Settings'):null,
+    p.Protected?null:h('button',{class:'danger',onclick:guard(async()=>{if(!await ask('Remove '+p.Name+'?',h('p',{},'The plugin file is deleted. Its settings are kept.'),[{label:'Remove',value:1,cls:'pri danger'}]))return;await del('/api/plugins?file='+enc(p.File));await loadPlugins();refresh()})},'Remove'))}):[h('p',{class:'empty'},'No plugins installed.')]))}
+const installed=async j=>{toast('Installed '+j.Name+' '+j.Version+'. It loads at the next start.');await loadPlugins();refresh()};
+$('pInstall').onclick=guard(async()=>{const q=$('pguid').value.trim();if(!q)return;$('pInstall').disabled=true;try{const j=await post('/api/plugins/install?q='+enc(q));$('pguid').value='';await installed(j)}finally{$('pInstall').disabled=false}});$('pguid').onkeydown=e=>{if(e.key==='Enter')$('pInstall').click()};
+$('pzip').onchange=guard(async()=>{const f=$('pzip').files[0];if(!f)return;try{await installed(await api('/api/plugins',{method:'PUT',body:f}))}finally{$('pzip').value=''}});$('pzipL').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('pzip').click()}};
+
+// ---------- worlds ----------
+async function loadWorlds(){const j=await api('/api/worlds');const ws=j.worlds.sort((a,b)=>b.Loaded-a.Loaded);$('wlist').replaceChildren(...(ws.length?ws.map(w=>{const pic=h('div',{class:'pic'}),live=w.Loaded&&j.running;pic.style.backgroundImage='url("/api/world/thumb?name='+enc(w.Name)+'")';const next=w.StagedLoad&&!w.Loaded,sz=w.SizeMB>=1024?(w.SizeMB/1024).toFixed(1)+' GB':w.SizeMB?w.SizeMB+' MB':'Under 1 MB';
+  return h('div',{class:'panel world'},pic,h('div',{class:'b'},h('div',{},h('h2',{},w.Name),h('div',{class:'dim'},sz+', saved '+when(w.Modified))),live||w.Loaded||next?h('div',{},h('span',{class:'tag '+(next?'wait':'ok')},next?'Loads at the next start':live?'Running now':j.staged&&j.staged!==w.Name?'Loaded last time':'Loads when you start')):null,
+    live?h('p',{class:'dim',style:'font-size:13px'},'Stop the server to download or delete this world.'):h('div',{class:'a'},(w.Loaded&&(!j.staged||j.staged===w.Name))||next?null:h('button',{class:'pri',onclick:guard(()=>useWorld(w.Name))},'Load'),h('a',{class:'btn',href:'/api/world/backup?name='+enc(w.Name)},'Download'),w.Loaded||next?null:h('button',{class:'danger',onclick:guard(()=>delWorld(w.Name))},'Delete'))))}):[h('p',{class:'empty'},'No worlds yet. Upload one below to get started.')]))}
+async function useWorld(n){const up=S&&S.process==='up';const btns=up?[{label:'At the next start',value:'later',cls:' '},{label:'Restart now',value:'now'}]:[{label:'Use this world',value:'later'}];
+  const v=await ask('Load '+n+'?',h('p',{},up?'The current world is saved before a restart.'+kickNote():'The server loads it when you start it.'),btns);if(!v)return;await post('/api/world/use?name='+enc(n));await loadPending();if(v==='now')await restart();else toast(n+' loads at the next start.');await reloadForms();await loadWorlds()}
+async function delWorld(n){if(!await ask('Delete '+n+'?',h('p',{},'The world and its backups are deleted from the server for good. Download it first if you may want it back.'),[{label:'Delete world',value:1,cls:'pri danger'}]))return;await del('/api/world?name='+enc(n));toast(n+' was deleted.');await loadWorlds();loadFiles(true)}
+const send=(url,f)=>new Promise((ok,no)=>{const x=new XMLHttpRequest();x.open('PUT',url);x.upload.onprogress=e=>{$('wprog').value=e.loaded/e.total*100;$('dropT').textContent=e.loaded<e.total?'Uploading '+Math.round(e.loaded/1048576)+' of '+Math.round(e.total/1048576)+' MB':'Unpacking…'};x.onload=()=>ok(x);x.onerror=()=>no(new Error('The upload was interrupted.'));x.send(f)});
+let uploading=false;const dropText=$('dropT').textContent;
+const upload=guard(async f=>{if(!f||uploading)return;if(!/\.zip$/i.test(f.name))throw new Error('Choose a zip file.');const name=f.name.replace(/\.zip$/i,'');uploading=true;$('wprog').hidden=false;
+  try{let r=await send('/api/world?name='+enc(name),f);if(r.status===409){if(!await ask('Replace '+name+'?',h('p',{},'A world with this name already exists and would be overwritten.'),[{label:'Replace',value:1,cls:'pri danger'}]))return;r=await send('/api/world?overwrite=1&name='+enc(name),f)}
+    if(r.status>=300)throw new Error(r.responseText);toast(JSON.parse(r.responseText).name+' was uploaded. Press Load to use it.');await loadWorlds();loadFiles(true)}finally{uploading=false;$('wprog').hidden=true;$('wprog').value=0;$('dropT').textContent=dropText;$('wzip').value=''}});
+$('wzip').onchange=()=>upload($('wzip').files[0]);$('drop').ondragover=e=>{e.preventDefault();$('drop').classList.add('over')};$('drop').ondragleave=()=>$('drop').classList.remove('over');$('drop').ondrop=e=>{e.preventDefault();$('drop').classList.remove('over');upload(e.dataTransfer.files[0])};
+
+// ---------- logs ----------
+const LK={torch:['Game','What the console shows, for every day.'],keen:['Game engine','Everything the game itself writes, in more detail.'],chat:['Chat',''],proc:['Startup and process','Downloads, start, stop, crashes and the watchdog.'],other:['Steam and other','']};
+let lgFiles=[],lgToday='',lgKind='torch',lgFile='',lgLvl='',lgQ='',lgRun=0,lgBusy=false,lgP=null,lgKeep='0';const lv=$('lv');
+const kb=n=>n>=1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
+const dayName=f=>{if(!f.Day)return f.Name.replace(/\.(log|txt)$/,'').replace(/_/g,' ');if(f.Day===lgToday)return'Today';const d=new Date(f.Day+'T12:00');return Math.round((new Date(lgToday+'T12:00')-d)/864e5)===1?'Yesterday':d.toLocaleDateString([],{weekday:'short',day:'numeric',month:'short',year:f.Day.slice(0,4)===lgToday.slice(0,4)?undefined:'numeric'})};
+const lgFlt=()=>(lgQ?'&q='+enc(lgQ):'')+(lgLvl?'&lvl=w':'');
+async function loadLogs(want){const j=await api('/api/logs/files');lgFiles=j.files;lgToday=j.today;lgKeep=$('lkeep').value=String(j.keepDays);if(!$('lkeep').value){$('lkeep').append(h('option',{value:lgKeep},lgKeep+' days'));$('lkeep').value=lgKeep}
+  const f=lgFiles.find(x=>x.Name===want);if(f)lgKind=f.Kind;const kinds=Object.keys(LK).filter(k=>lgFiles.some(x=>x.Kind===k));if(!kinds.includes(lgKind))lgKind=kinds[0]||'torch';
+  $('lkind').replaceChildren(...kinds.map(k=>h('button',{'data-v':k,title:LK[k][1],'aria-pressed':String(k===lgKind),onclick:guard(()=>{lgKind=k;lgFile='';return loadLogs()})},LK[k][0])));
+  if(f)lgFile=f.Name;else if(!lgFiles.some(x=>x.Name===lgFile&&x.Kind===lgKind))lgFile=(lgFiles.find(x=>x.Kind===lgKind)||{}).Name||'';
+  drawDays();lgCount();await openLogFile()}
+let lgHits=null,lgAbort=null;
+function drawDays(){$('ldays').replaceChildren(...lgFiles.filter(f=>f.Kind===lgKind).map(f=>{const n=lgHits&&lgHits[f.Name];return h('button',{title:f.Name,class:lgHits?n?'hit':'none':null,'aria-current':f.Name===lgFile?'true':null,onclick:guard(()=>{lgFile=f.Name;drawDays();return openLogFile()})},h('span',{},dayName(f)),h('span',{class:'n'},lgHits?String(n||0):kb(f.Size)))}))}
+async function lgCount(){if(lgAbort)lgAbort.abort();lgHits=null;if(!lgFlt()){drawDays();return}const a=lgAbort=new AbortController();try{const r=await api('/api/logs/count?kind='+lgKind+lgFlt(),{signal:a.signal});if(a===lgAbort){lgHits=r;drawDays()}}catch(e){if(e.name!=='AbortError')toast(e.message,true)}}
+function lgLine(x){const d=h('div',{class:[x.L,x.H&&'h'].filter(Boolean).join(' ')||null,'data-o':x.O}),t=x.T||' ';if(lgQ){const q=lgQ.toLowerCase(),low=t.toLowerCase();let i=0,j;while(low.length===t.length&&(j=low.indexOf(q,i))>=0){d.append(t.slice(i,j),h('mark',{},t.slice(j,j+q.length)));i=j+q.length}d.append(t.slice(i))}else d.append(t);
+  if(x.H&&lgFlt())d.append(h('button',{class:'ctx',title:'Show the lines around this one',onclick:guard(()=>around(x.O))},'Show in context'));return d}
+const lgGet=q=>api('/api/logs/read?file='+enc(lgFile)+lgFlt()+q);
+function lgInfo(){const f=lgFiles.find(x=>x.Name===lgFile);$('linfo').textContent=!f?'':lgFlt()?(lgP.Matches===1?'1 match':lgP.Matches+' matches')+' in '+f.Name:f.Name+', '+kb(f.Size);
+  $('ldl').href='/api/logs/download?file='+enc(lgFile);$('ldl').hidden=!f}
+function lgShow(p,where){lgP=p;lv.classList.toggle('flt',!!lgFlt());lv.replaceChildren(...p.Lines.map(lgLine));if(!p.Lines.length)lv.append(h('div',{class:'empty'},lgFlt()?'Nothing matches in this file.':'Nothing logged yet.'));lgInfo();
+  if(where==='end')lv.scrollTop=lv.scrollHeight;else if(where===undefined)lv.scrollTop=0;else{const e=lv.querySelector('[data-o="'+where+'"]');if(e){e.classList.add('at');e.scrollIntoView({block:'center'})}}}
+async function openLogFile(){const r=++lgRun;if(!lgFile){lgP={Lines:[],Matches:0};lgShow(lgP);$('lstart').hidden=true;return}
+  const p=await lgGet('&starts=1');if(r!==lgRun)return;const s=p.Starts||[];$('lstart').hidden=!s.length;$('lstart').replaceChildren(h('option',{value:''},plural(s.length,'server start')),...s.map(x=>h('option',{value:x.O},'Started '+x.T)));lgShow(p,'end')}
+async function around(o){const r=++lgRun;lgQ=lgLvl='';$('lsq').value='';$('llvl').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===''));lgCount();const [a,b]=await Promise.all([lgGet('&limit=200&before='+o),lgGet('&limit=300&after='+o)]);if(r!==lgRun)return;lgShow({Lines:a.Lines.concat(b.Lines),Start:a.Start,End:b.End,Older:a.Older,Newer:b.Newer},o)}
+const lgMore=guard(async older=>{if(lgBusy||!lgP||!(older?lgP.Older:lgP.Newer))return;lgBusy=true;const r=lgRun;try{const p=await lgGet(older?'&before='+lgP.Start:'&after='+lgP.End);if(r!==lgRun)return;const n=p.Lines.map(lgLine);
+    if(older){const b=lv.scrollHeight-lv.scrollTop;lv.prepend(...n);lv.scrollTop=lv.scrollHeight-b;lgP.Older=p.Older;if(p.Lines.length)lgP.Start=p.Start}
+    else{lv.append(...n);lgP.Newer=p.Newer;if(p.Lines.length)lgP.End=p.End}
+    // keep the page light: drop lines at the far end, they load again when scrolled to
+    const x=lv.childElementCount-6000;if(x>0){if(older){for(let i=0;i<x;i++)lv.lastElementChild.remove();while(lgFlt()&&lv.lastElementChild&&!lv.lastElementChild.classList.contains('h'))lv.lastElementChild.remove();const l=lv.lastElementChild;lgP.End=+l.dataset.o;l.remove();lgP.Newer=true}
+      else{const k=lv.scrollHeight-lv.scrollTop;for(let i=0;i<x;i++)lv.firstElementChild.remove();while(lgFlt()&&lv.firstElementChild&&!lv.firstElementChild.classList.contains('h'))lv.firstElementChild.remove();lgP.Start=+lv.firstElementChild.dataset.o;lgP.Older=true;lv.scrollTop=lv.scrollHeight-k}}}finally{lgBusy=false}});
+lv.onscroll=()=>{if(lv.scrollTop<400)lgMore(true);else if(lv.scrollHeight-lv.scrollTop-lv.clientHeight<400)lgMore(false)};
+let lgT=0;$('lsq').oninput=()=>{clearTimeout(lgT);lgT=setTimeout(guard(()=>{lgQ=$('lsq').value.trim();lgCount();return openLogFile()}),300)};
+seg('llvl',guard(v=>{lgLvl=v;lgCount();return openLogFile()}));
+$('lstart').onchange=guard(async()=>{const o=$('lstart').value;$('lstart').value='';if(o)await around(+o)});$('lend').onclick=guard(()=>openLogFile());$('ltop').onclick=guard(async()=>{const r=++lgRun,p=await lgGet('&after=0');if(r===lgRun)lgShow(p)});
+$('lkeep').onchange=guard(async()=>{const d=+$('lkeep').value;try{const c=await put('/api/logs/keep',{KeepDays:d,Check:true});if(c.files&&!await ask('Delete old logs?',h('p',{},plural(c.files,'log file')+' ('+kb(c.size)+') older than '+d+' days will be deleted now, and later ones as they get that old.'),[{label:'Delete old logs',value:1,cls:'pri danger'}])){$('lkeep').value=lgKeep;return}
+  await put('/api/logs/keep',{KeepDays:d});toast(d?'Logs are deleted after '+d+' days.':'Logs are kept.');await loadLogs()}catch(e){$('lkeep').value=lgKeep;throw e}});
+
+// ---------- pages ----------
+let page='',here='';
+const route=guard(async()=>{const [a,...r]=location.hash.slice(1).split('/');const p=$('p-'+a)?a:'overview',id=decodeURIComponent(r.join('/'));
+  if(p==='settings'&&id&&id!==fid&&setDirty()){const to=location.hash;history.replaceState(null,'','#settings/'+enc(fid));if(!await ask('Discard unsaved changes?',h('p',{},'The changes to '+fileName(fid)+' are not saved.'),[{label:'Discard',value:1,cls:'pri danger'}]))return;history.replaceState(null,'',to)}
+  page=p;document.querySelectorAll('.page').forEach(x=>x.classList.toggle('on',x.id==='p-'+p));document.querySelectorAll('nav a').forEach(x=>x.hash==='#'+p?x.setAttribute('aria-current','page'):x.removeAttribute('aria-current'));if(here!==location.hash)document.querySelector('main').scrollTop=0;here=location.hash;
+  if(p==='console'){if(!es)openLog()}else closeLog();
+  if(p==='settings'){if(id&&id!==fid){base=sig();await openFile(id)}else if(!setDirty())await reopen()}
+  if(p==='logs')await loadLogs(id);
+  if(p==='mods'&&!modDirty())await loadMods();if(p==='plugins')await loadPlugins();if(p==='worlds')await loadWorlds()});
+addEventListener('hashchange',route);addEventListener('beforeunload',e=>{if(setDirty()||modDirty()||uploading)e.preventDefault()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)closeLog();else{refresh();if(page==='console'&&!es)openLog()}});
+(async()=>{await guard(async()=>wdFill((await api('/api/watchdog')).config))();await refresh();await guard(()=>openFile('dedicated'))();await route();setInterval(()=>{if(!document.hidden)refresh()},2000)})();
+</script></body></html>
