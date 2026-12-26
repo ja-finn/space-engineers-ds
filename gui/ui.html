@@ -5,8 +5,8 @@
 <style>
 :root{color-scheme:dark;--bg:#0e1317;--panel:#161d23;--raise:#202a32;--line:#2a3640;--ctl:#5d7080;--fg:#e4eaef;--dim:#93a2af;--sunk:#0a0e11;
   --acc:#72b7dc;--on-acc:#08202e;--ok:#5fcf97;--wait:#f0b34c;--wait-bg:#2c2413;--bad:#f27a72;--bad-bg:#3a1f1e}
-@media(prefers-color-scheme:light){:root{color-scheme:light;--bg:#edf1f4;--panel:#fff;--raise:#e5ebef;--line:#d0d9e0;--ctl:#788a98;--fg:#17212a;--dim:#53636f;--sunk:#f6f8fa;
-  --acc:#1b6b96;--on-acc:#fff;--ok:#1a7a4a;--wait:#8a5700;--wait-bg:#fdf1d8;--bad:#b3322a;--bad-bg:#fbe3e1}}
+:root[data-theme=light]{color-scheme:light;--bg:#edf1f4;--panel:#fff;--raise:#e5ebef;--line:#d0d9e0;--ctl:#788a98;--fg:#17212a;--dim:#53636f;--sunk:#f6f8fa;
+  --acc:#1b6b96;--on-acc:#fff;--ok:#1a7a4a;--wait:#8a5700;--wait-bg:#fdf1d8;--bad:#b3322a;--bad-bg:#fbe3e1}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 system-ui,sans-serif;height:100vh;height:100dvh;display:grid;grid-template:auto 1fr/208px minmax(0,1fr);grid-template-areas:"nav top" "nav main"}
 h1,h2,h3,p{margin:0}h1{font-size:20px;font-weight:650}h2{font-size:15px;font-weight:650}
@@ -112,12 +112,13 @@ dialog::backdrop{background:#000a}dialog h2{font-size:17px;margin-bottom:10px}di
   main{padding:14px}.bar,.waiting{padding-left:14px;padding-right:14px}.stats{grid-template-columns:1fr 1fr}.stats>:first-child{grid-column:1/-1}.two,.set{grid-template-columns:minmax(0,1fr)}
   .logs{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(260px,1fr);gap:10px}.days{max-height:76px}.files{position:static;flex-direction:row;flex-wrap:wrap}.files h3{flex-basis:100%;border:0;margin:8px 0 0;padding:0}.files button{border:1px solid var(--line);border-radius:14px;padding:3px 11px}#p-settings .head>input{flex:1}.bar button{padding:5px 10px}.savebar{bottom:-14px;margin-bottom:-14px}.savebar input{width:100%}#p-console.on{min-height:420px}}
 @media(max-width:560px){#lkind{flex-wrap:wrap}.er{grid-template-columns:minmax(0,1fr)}.er .c{justify-content:flex-start}.ent.tr{grid-template-columns:minmax(0,1fr);border:1px solid var(--line);border-radius:8px;padding:8px}.th{display:none}#cmds button{grid-template-columns:minmax(0,1fr)}.seg.view{margin-left:0}.fr{grid-template-columns:minmax(0,1fr)}.fr .c{justify-content:flex-start}.fr.bool{grid-template-columns:minmax(0,1fr) auto}}
-</style></head><body>
+</style><script>try{if(localStorage.getItem('theme')==='light')document.documentElement.dataset.theme='light'}catch(e){}</script></head><body>
 <nav aria-label="Pages"><div class="brand" id="brand">Space Engineers</div>
   <a href="#overview">Overview</a><a href="#console">Console</a><a href="#logs">Logs</a><a href="#settings">Settings</a><a href="#mods">Mods</a><a href="#plugins">Plugins</a><a href="#worlds">Worlds</a>
   <div class="join" id="join" hidden><div class="dim" style="font-size:12px">Join address</div><button class="quiet mono" id="addr" style="padding:2px 0;white-space:normal;text-align:left;overflow-wrap:anywhere" title="Copy"></button></div></nav>
 <div class="top"><div class="bar"><span id="state" role="status">Connecting</span><span class="dim" id="sub"></span><span class="grow"></span>
   <button id="bSaveW">Save world</button><button id="bRestart">Restart</button><button id="bStop">Stop</button><button class="pri" id="bStart">Start</button>
+  <button class="icon" id="bTheme"></button>
   <div class="menu" id="more"><button class="icon" id="bMore" aria-label="More actions" aria-expanded="false">⋯</button><div hidden><button class="danger" id="bKill">Force stop without saving</button></div></div></div>
   <div class="waiting" id="waiting" hidden><b id="wCount"></b><span class="dim" id="wWhere"></span><span class="grow"></span><button id="wReview">Review</button><button class="pri" id="wApply"></button></div></div>
 <main>
@@ -563,5 +564,9 @@ const route=guard(async()=>{const [a,...r]=location.hash.slice(1).split('/');con
   if(p==='mods'&&!modDirty())await loadMods();if(p==='plugins')await loadPlugins();if(p==='worlds')await loadWorlds()});
 addEventListener('hashchange',route);addEventListener('beforeunload',e=>{if(setDirty()||modDirty()||uploading)e.preventDefault()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)closeLog();else{refresh();if(page==='console'&&!es)openLog()}});
+// theme: dark by default, light on request; the choice is kept in this browser
+const isLight=()=>document.documentElement.dataset.theme==='light';
+function paintTheme(){const b=$('bTheme');b.textContent=isLight()?'\u263E':'\u2600\uFE0E';const t=isLight()?'Switch to the dark theme':'Switch to the light theme';b.title=t;b.setAttribute('aria-label',t)}
+$('bTheme').onclick=()=>{if(isLight())delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme='light';try{localStorage.setItem('theme',isLight()?'light':'dark')}catch(e){}paintTheme()};paintTheme();
 (async()=>{await guard(async()=>wdFill((await api('/api/watchdog')).config))();await refresh();await guard(()=>openFile('dedicated'))();await route();setInterval(()=>{if(!document.hidden)refresh()},2000)})();
 </script></body></html>
