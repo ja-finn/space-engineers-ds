@@ -696,7 +696,44 @@ func cfgFiles() []cfgFile {
 		w := filepath.Base(filepath.Dir(p))
 		l = append(l, cfgFile{"world:" + w, "World " + w + ": Sandbox_config.sbc", p})
 	}
+	return append(l, modStorageFiles()...)
+}
+
+// modStorageFiles lists the XML config files (.xml, .cfg) that mods keep in <world>/Storage/<workshop id>.sbm_<name>/.
+// The id is mod:<world>/<folder>/<file>. Other files there are the mods' own data and are left out.
+func modStorageFiles() []cfgFile {
+	var l []cfgFile
+	m, _ := filepath.Glob(filepath.Join(instanceDir, "Saves", "*", "Storage", "*", "*"))
+	sort.Strings(m)
+	for _, p := range m {
+		if ext := strings.ToLower(filepath.Ext(p)); ext != ".xml" && ext != ".cfg" { // extensionless files are the mods' own data
+			continue
+		}
+		if st, err := os.Stat(p); err != nil || !st.Mode().IsRegular() || st.Size() > 4<<20 || !looksXML(p) {
+			continue
+		}
+		dir := filepath.Dir(p)
+		folder := filepath.Base(dir)
+		world := filepath.Base(filepath.Dir(filepath.Dir(dir)))
+		file := filepath.Base(p)
+		l = append(l, cfgFile{"mod:" + world + "/" + folder + "/" + file, "Mod " + modFolderName(folder) + " (" + world + "): " + file, p})
+	}
 	return l
+}
+
+var modFolderRe = regexp.MustCompile(`^\d+\.sbm_`)
+
+func modFolderName(folder string) string { return modFolderRe.ReplaceAllString(folder, "") }
+
+func looksXML(p string) bool {
+	f, err := os.Open(p)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	b := make([]byte, 64)
+	n, _ := f.Read(b)
+	return bytes.HasPrefix(bytes.TrimLeft(bytes.TrimPrefix(b[:n], []byte("\xef\xbb\xbf")), " \t\r\n"), []byte("<"))
 }
 
 func findCfg(id string) (cfgFile, bool) {
@@ -772,6 +809,8 @@ func splitBOM(b []byte) ([]byte, []byte) {
 
 func parseLeaves(body []byte) ([]leaf, error) {
 	dec := xml.NewDecoder(bytes.NewReader(body))
+	// some mods declare utf-16 in files that are UTF-8 on disk
+	dec.CharsetReader = func(_ string, in io.Reader) (io.Reader, error) { return in, nil }
 	root := &node{counts: map[string]int{}}
 	cur := root
 	for {
