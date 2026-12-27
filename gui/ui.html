@@ -72,7 +72,9 @@ main{grid-area:main;overflow:auto;padding:20px}.page{display:none;max-width:1120
 #hint{font-size:13px;color:var(--dim)}#hint code{color:var(--fg)}#sugg span{color:var(--dim);font-family:system-ui,sans-serif;font-size:12px;margin-left:10px}
 /* settings */
 .set{display:grid;grid-template-columns:200px minmax(0,1fr);gap:24px;align-items:start}
-.files{position:sticky;top:0;display:flex;flex-direction:column;gap:2px}.files h3{font-size:15px;font-weight:700;color:var(--fg);padding:0 10px 6px;margin:18px 0 4px;border-bottom:1px solid var(--line)}.files h3:first-child{margin-top:0}
+.files{position:sticky;top:0;display:flex;flex-direction:column;gap:2px}.files h3{font-size:15px;font-weight:700;color:var(--fg);padding:0 10px 6px;overflow-wrap:anywhere;margin:18px 0 4px;border-bottom:1px solid var(--line)}.files h3:first-child{margin-top:0}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:14px}.tabs a{padding:8px 16px;color:var(--dim);text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px}.tabs a[aria-current]{color:var(--fg);font-weight:600;border-bottom-color:var(--fg)}
+.files summary{font-size:15px;font-weight:700;color:var(--fg);padding:6px 10px;overflow-wrap:anywhere;margin-top:10px;border-bottom:1px solid var(--line);cursor:pointer}.files .fl{display:flex;flex-direction:column;gap:2px;padding-top:4px}
 .files button{background:none;border:0;text-align:left;color:var(--dim);white-space:normal;overflow-wrap:anywhere;padding:6px 10px 6px 20px}.files button[aria-current]{background:var(--raise);color:var(--fg);font-weight:600}.files button:hover{color:var(--fg)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}.chips button{padding:3px 11px;border-radius:14px;font-size:13px;color:var(--dim)}.chips button[aria-pressed=true]{background:var(--acc);color:var(--on-acc);font-weight:600}
 .fr{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:4px 20px;align-items:center;padding:10px 0 10px 12px;border-top:1px solid var(--line);border-left:3px solid transparent}
@@ -154,15 +156,17 @@ dialog::backdrop{background:#000a}dialog h2{font-size:17px;margin-bottom:10px}di
   <div class="head" style="margin:0"><span class="dim" id="linfo" role="status"></span><span class="grow"></span><select id="lstart" aria-label="Jump to a server start"></select><button id="ltop">First line</button><button id="lend">Last line</button><a class="btn" id="ldl" download>Download</a>
     <label class="dim" for="lkeep">Delete logs after</label><select id="lkeep"><option value="0">Never</option><option value="7">7 days</option><option value="30">30 days</option><option value="90">90 days</option><option value="365">1 year</option></select></div>
 </div>
-<div class="page" id="p-settings"><div class="set"><div class="files" id="files"></div><div>
+<div class="page" id="p-settings"><div id="edwrap"><p class="empty" id="edNone" hidden></p><div class="set" id="edset"><div class="files" id="files"></div><div>
   <div class="head"><div class="grow"><h1 id="fTitle"></h1><span class="dim" id="fNote"></span></div><input id="fq" type="search" placeholder="Search these settings" aria-label="Search these settings"><button id="bHist">History</button><button id="bRaw">Edit as XML</button></div>
-  <div class="chips" id="chips"></div><div id="rawlock" class="panel" hidden></div><div class="panel" id="srv" hidden style="margin-bottom:12px"></div><div class="panel" id="form" style="padding-top:6px;padding-bottom:6px"></div></div></div></div>
-<div class="page" id="p-mods"><div class="head"><div class="grow"><h1>Mods</h1><span class="dim">Mods belong to a world and load from top to bottom. Dependencies are not added for you.</span></div><select id="mworld" aria-label="World"></select></div>
-  <div class="panel" style="margin-bottom:12px"><div class="add"><input type="text" id="madd" placeholder="Steam Workshop links or IDs, one or several" aria-label="Workshop links or IDs"><button class="pri" id="mAdd">Add</button></div></div>
-  <div class="panel" id="mlist"></div></div>
+  <div class="chips" id="chips"></div><div id="rawlock" class="panel" hidden></div><div class="panel" id="srv" hidden style="margin-bottom:12px"></div><div class="panel" id="form" style="padding-top:6px;padding-bottom:6px"></div></div></div></div></div>
+<div class="page" id="p-mods"><div class="head"><div class="grow"><h1>Mods</h1><span class="dim">Mods belong to a world and load from top to bottom. The server fetches dependencies itself; they appear here after it has loaded and saved the world.</span></div><select id="mworld" aria-label="World"></select></div>
+  <div class="tabs" id="mtabs"><a href="#mods">Installed</a><a href="#mods/settings">Settings</a></div>
+  <div id="mInst"><div class="panel" style="margin-bottom:12px"><div class="add"><input type="text" id="madd" placeholder="Steam Workshop links or IDs, one or several" aria-label="Workshop links or IDs"><button class="pri" id="mAdd">Add</button></div></div>
+  <div class="panel" id="mlist"></div></div><div id="mSet" hidden></div></div>
 <div class="page" id="p-plugins"><div class="head"><div class="grow"><h1>Plugins</h1><span class="dim">Changes take effect the next time the server starts.</span></div></div>
-  <div class="panel" id="plist" style="margin-bottom:12px"></div>
-  <div class="panel"><h2 style="margin-bottom:10px">Install a plugin</h2><div class="add"><input type="text" id="pguid" placeholder="torchapi.com link or plugin GUID" aria-label="Plugin link or GUID"><button class="pri" id="pInstall">Install</button><label class="btn" tabindex="0" id="pzipL">Upload zip<input type="file" id="pzip" accept=".zip" hidden></label></div></div></div>
+  <div class="tabs" id="ptabs"><a href="#plugins">Installed</a><a href="#plugins/settings">Settings</a></div>
+  <div id="pInst"><div class="panel" id="plist" style="margin-bottom:12px"></div>
+  <div class="panel"><h2 style="margin-bottom:10px">Install a plugin</h2><div class="add"><input type="text" id="pguid" placeholder="torchapi.com link or plugin GUID" aria-label="Plugin link or GUID"><button class="pri" id="pInstall">Install</button><label class="btn" tabindex="0" id="pzipL">Upload zip<input type="file" id="pzip" accept=".zip" hidden></label></div></div></div><div id="pSet" hidden></div></div>
 <div class="page" id="p-worlds"><div class="head"><h1 class="grow">Worlds</h1></div><div class="worlds" id="wlist"></div>
   <label class="drop" id="drop"><input type="file" id="wzip" accept=".zip" style="position:absolute;opacity:0;width:1px"><b>Upload a world</b><div class="dim" id="dropT">Drop a zip here or click to choose one. It must contain the folder with Sandbox.sbc.</div><progress id="wprog" max="100" hidden></progress></label></div>
 </main>
@@ -230,7 +234,8 @@ function menu(on){$('more').lastElementChild.hidden=!on;$('bMore').setAttribute(
 $('bMore').onclick=e=>{e.stopPropagation();menu($('more').lastElementChild.hidden)};document.addEventListener('click',e=>{if(!$('more').contains(e.target))menu(false)});document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)});
 
 // ---------- changes waiting for the next start ----------
-const fileName=id=>id==='dedicated'?'Server':id==='torch'?'Torch':id==='torchremote'?'Torch Remote':id==='plugins'?'Plugins':id.replace(/^world:/,'World: ').replace(/^plugin:/,'Plugin: ');
+const modInfo=id=>{const p=id.slice(4).split('/');return{world:p[0],name:(p[1]||'').replace(/^\d+\.sbm_/,''),file:p.slice(2).join('/')}};
+const fileName=id=>id.startsWith('mod:')?modInfo(id).file:id==='dedicated'?'Server':id==='torch'?'Torch':id==='torchremote'?'Torch Remote':id==='plugins'?'Plugins':id.replace(/^world:/,'World: ').replace(/^plugin:/,'Plugin: ');
 async function loadPending(){try{pend=await api('/api/pending')}catch(e){return}const n=pend.reduce((a,f)=>a+f.Items.length,0);
   $('waiting').hidden=!n;$('wCount').textContent=n===1?'1 change is waiting':n+' changes are waiting';$('wWhere').textContent=pend.map(f=>fileName(f.ID)).join(', ');
   const has=re=>pend.some(f=>re.test(f.ID)||false),mod=pend.some(f=>f.Items.some(i=>/^Mod /.test(i.Name)));
@@ -322,17 +327,26 @@ function human(n){const b=n.replace(/^_/,'').replace(/\[\d+\]$/,m=>' '+m.slice(1
 let files=[],fid='',fields=[],lists=[],edits=new Map(),listEd=new Map(),base='',rawOn=false,cat='',hist=[],keep=10,fgen=0;
 const sig=()=>JSON.stringify([[...edits].sort(),[...listEd].sort()]);const setDirty=()=>fid!==''&&sig()!==base;
 const liveW=()=>S&&S.world;
-async function loadFiles(quiet){try{files=await api('/api/files')}catch(e){if(!quiet)throw e;return}
-  const g=[['Server',files.filter(f=>f.ID==='dedicated')],['Worlds',files.filter(f=>f.ID.startsWith('world:')).sort((a,b)=>(b.ID==='world:'+liveW())-(a.ID==='world:'+liveW()))],['Plugins',files.filter(f=>f.ID.startsWith('plugin:'))],['Torch',files.filter(f=>/^torch/.test(f.ID))]];
-  $('files').replaceChildren(...g.flatMap(([t,l])=>l.length?[t?h('h3',{},t):null,...l.map(f=>h('button',{'aria-current':f.ID===fid?'true':null,onclick:()=>{location.hash='settings/'+enc(f.ID)}},f.ID==='dedicated'||f.ID==='torch'?'General':fileName(f.ID).replace(/^\w+: /,'')))]:[]).filter(Boolean))}
+const EDHOST={settings:'p-settings',mods:'mSet',plugins:'pSet'};let ectx='settings';const modOpen=new Set();
+const inCtx=(c,id)=>c==='mods'?id.startsWith('mod:')&&modInfo(id).world===mId().slice(6):c==='plugins'?id.startsWith('plugin:'):!id.startsWith('mod:')&&!id.startsWith('plugin:');
+const edHash=(c,id)=>'#'+(c==='settings'?'settings':c+'/settings')+(id?'/'+enc(id):'');
+const wantFor=(c,id)=>id||(fid&&inCtx(c,fid)?fid:c==='settings'?'dedicated':(files.find(f=>inCtx(c,f.ID))||{ID:''}).ID);
+const fileLabel=f=>f.ID==='dedicated'||f.ID==='torch'?'General':f.ID.startsWith('mod:')?modInfo(f.ID).file.replace(/\.(xml|cfg)$/i,'').replace(/^Config-/,''):fileName(f.ID).replace(/^\w+: /,'');
+function modGroups(){const by=new Map();files.filter(f=>inCtx('mods',f.ID)).forEach(f=>{const k=modInfo(f.ID).name;if(!by.has(k))by.set(k,[]);by.get(k).push(f)});return[...by]}
+function drawFiles(){const btn=f=>h('button',{'aria-current':f.ID===fid?'true':null,onclick:()=>{location.hash=edHash(ectx,f.ID)}},fileLabel(f));
+  if(ectx==='mods'){$('files').replaceChildren(...modGroups().map(([k,l])=>{const d=h('details',{},h('summary',{},k),h('div',{class:'fl'},...l.map(btn)));d.open=modOpen.has(k)||l.some(f=>f.ID===fid);d.ontoggle=()=>{if(d.open)modOpen.add(k);else modOpen.delete(k)};return d}));return}
+  const g=ectx==='plugins'?[['',files.filter(f=>f.ID.startsWith('plugin:'))]]:[['Server',files.filter(f=>f.ID==='dedicated')],['Worlds',files.filter(f=>f.ID.startsWith('world:')).sort((a,b)=>(b.ID==='world:'+liveW())-(a.ID==='world:'+liveW()))],['Torch',files.filter(f=>/^torch/.test(f.ID))]];
+  const more=[];if(ectx==='settings'){if(files.some(f=>f.ID.startsWith('mod:')))more.push(['Mod settings','#mods/settings']);if(files.some(f=>f.ID.startsWith('plugin:')))more.push(['Plugin settings','#plugins/settings'])}
+  $('files').replaceChildren(...g.flatMap(([t,l])=>l.length?[t?h('h3',{},t):null,...l.map(btn)]:[]).filter(Boolean),...(more.length?[h('h3',{},'More settings'),...more.map(([t,to])=>h('button',{onclick:()=>{location.hash=to}},t+' \u2192'))]:[]))}
+async function loadFiles(quiet){try{files=await api('/api/files')}catch(e){if(!quiet)throw e;return}drawFiles()}
 async function openFile(id){if(id===fid&&fields.length)return;const g=++fgen;const [j,l]=await Promise.all([api('/api/fields?id='+enc(id)),api('/api/lists?id='+enc(id))]);if(g!==fgen)return;
   if(id!==fid){openEnt.clear();cat='';$('fq').value=''}fid=id;fields=j.fields||[];lists=l||[];hist=j.history||[];keep=j.keep||10;rawOn=!!j.rawStaged;edits=new Map();listEd=new Map();
   fields.forEach(f=>{if(f.Staged!=null)edits.set(f.Path,f.Staged)});lists.forEach(x=>{if(x.HasStaged)listEd.set(x.Path,x.Staged||[])});base=sig();
   if(id==='dedicated'){const p=fields.find(f=>f.Name==='ServerPort'),n=fields.find(f=>f.Name==='ServerName');if(p&&p.Value)portN=p.Value;if(n&&n.Value)$('brand').textContent=n.Value;showAddr()}
   await loadFiles(true);drawForm();bars();drawServer().catch(()=>{})}
 const catOf=n=>{const c=CAT[fid.split(':')[0]];if(!c)return'Settings';const x=c.find(([,re])=>re.test(n));return x?x[0]:'Other'};
-function drawForm(){const isW=fid.startsWith('world:');$('fTitle').textContent=fid==='dedicated'?'Server settings':fileName(fid).replace(/^World: /,'');
-  $('fNote').textContent=isW?(fid==='world:'+liveW()?'Settings of the world the server loads':'This world is not loaded'):fid==='dedicated'?'Name, players and network. Gameplay settings belong to each world.':'';
+function drawForm(){const isW=fid.startsWith('world:');$('fTitle').textContent=fid==='dedicated'?'Server settings':fid.startsWith('mod:')?modInfo(fid).name+': '+modInfo(fid).file:fileName(fid).replace(/^World: /,'');
+  $('fNote').textContent=isW?(fid==='world:'+liveW()?'Settings of the world the server loads':'This world is not loaded'):fid==='dedicated'?'Name, players and network. Gameplay settings belong to each world.':fid.startsWith('mod:')?'The mod\'s own settings file in the world. Changes apply at the next start; the mod may rewrite the file when the world loads.':'';
   $('rawlock').hidden=!rawOn;$('rawlock').replaceChildren(h('p',{},'A complete replacement of this file is waiting for the next start, so single settings are locked. Use Review to discard it.'));
   const all=[...fields.map(f=>({n:f.Name,f})),...lists.map(l=>({n:l.Name,l}))],cnt=new Map();all.forEach(x=>{x.c=catOf(x.n);cnt.set(x.c,(cnt.get(x.c)||0)+1);x.ch=x.f?edits.has(x.f.Path):listEd.has(x.l.Path)});
   const order=(CAT[fid.split(':')[0]]||[]).map(x=>x[0]).concat('Other','Settings').filter(c=>cnt.has(c)),nch=all.filter(x=>x.ch).length,q=$('fq').value.trim().toLowerCase();
@@ -461,7 +475,7 @@ async function saveSettings(note){if(document.querySelector('#form .fr [aria-inv
   await reopen();await loadPending()}
 async function reopen(){const id=fid;fields=[];const c=cat;await openFile(id);cat=c;drawForm()}
 // save bar: shown only while there are edits that are not saved
-function bars(){bar('p-settings',setDirty(),saveSettings,async()=>{await reopen()},true);bar('p-mods',modDirty(),saveMods,()=>loadMods())}
+function bars(){bar('edwrap',setDirty(),saveSettings,async()=>{await reopen()},true);bar('mInst',modDirty(),saveMods,()=>loadMods())}
 function bar(pageId,on,save,undo,named){const p=$(pageId);let b=p.querySelector('.savebar');if(!on){if(b)b.remove();return}if(b)return;const nm=named?h('input',{placeholder:'Name this change (optional)',maxlength:80,'aria-label':'Name this change'}):null;
   const go=async then=>{await save(nm&&nm.value);if(then){await restart()}else toast('Saved. It takes effect at the next start.')};
   b=h('div',{class:'savebar'},h('b',{class:'grow'},'Unsaved changes'),nm,h('button',{onclick:guard(undo)},'Discard'),h('button',{onclick:guard(async()=>{if(await confirmRestart('Your changes are saved and applied. '))await go(true)})},'Save and restart'),h('button',{class:'pri',onclick:guard(()=>go(false))},'Save for next start'));p.append(b)}
@@ -492,11 +506,11 @@ async function saveMods(){await put('/api/mods?id='+enc(mId()),{Mods:mods});awai
 $('mAdd').onclick=guard(async()=>{const q=$('madd').value.trim();if(!q)return;$('mAdd').disabled=true;try{const r=await api('/api/mods/lookup?q='+enc(q));const bad=[];let n=0;(r||[]).forEach(x=>{if(x.Warning&&x.Warning!=='no answer from Steam'){bad.push(x.ID+': '+x.Warning);return}if(mods.some(m=>m.ID===x.ID))return;mods.push({ID:x.ID,Friendly:x.Friendly||''});n++});
   $('madd').value='';drawMods();if(bad.length)toast('Not added: '+bad.join('; '),true);else if(!n)toast('Already in the list.')}finally{$('mAdd').disabled=false}});
 $('madd').onkeydown=e=>{if(e.key==='Enter')$('mAdd').click()};
-$('mworld').onchange=guard(async()=>{const to=mId();$('mworld').value=mPrev;if(modDirty()&&!await ask('Discard unsaved mod changes?',h('p',{},'The changes to '+mPrev.slice(6)+' are not saved.'),[{label:'Discard',value:1,cls:'pri danger'}]))return;$('mworld').value=to;await loadMods()});
+$('mworld').onchange=guard(async()=>{const to=mId();$('mworld').value=mPrev;if(modDirty()&&!await ask('Discard unsaved mod changes?',h('p',{},'The changes to '+mPrev.slice(6)+' are not saved.'),[{label:'Discard',value:1,cls:'pri danger'}]))return;$('mworld').value=to;await loadMods();if(page==='mods'&&location.hash.startsWith('#mods/settings'))route()});
 
 // ---------- plugins ----------
 async function loadPlugins(){const l=await api('/api/plugins')||[];$('plist').replaceChildren(...(l.length?l.map(p=>{const c=h('input',{type:'checkbox',class:'sw',checked:p.Enabled,disabled:p.Protected,'aria-label':'Use '+p.Name,onchange:guard(async()=>{try{await post('/api/plugins/toggle?file='+enc(p.File)+'&enable='+(c.checked?1:0))}finally{await loadPlugins();refresh()}})});
-  return h('div',{class:'item'},c,h('div',{class:'t'},h('b',{},p.Name),' ',h('span',{class:'dim'},p.Version),h('div',{class:'dim'},p.Protected?'Required by this page':p.Enabled?'':'Off')),p.Config?h('a',{class:'btn',href:'#settings/'+enc(p.Config)},'Settings'):null,
+  return h('div',{class:'item'},c,h('div',{class:'t'},h('b',{},p.Name),' ',h('span',{class:'dim'},p.Version),h('div',{class:'dim'},p.Protected?'Required by this page':p.Enabled?'':'Off')),p.Config?h('a',{class:'btn',href:'#plugins/settings/'+enc(p.Config)},'Settings'):null,
     p.Protected?null:h('button',{class:'danger',onclick:guard(async()=>{if(!await ask('Remove '+p.Name+'?',h('p',{},'The plugin file is deleted. Its settings are kept.'),[{label:'Remove',value:1,cls:'pri danger'}]))return;await del('/api/plugins?file='+enc(p.File));await loadPlugins();refresh()})},'Remove'))}):[h('p',{class:'empty'},'No plugins installed.')]))}
 const installed=async j=>{toast('Installed '+j.Name+' '+j.Version+'. It loads at the next start.');await loadPlugins();refresh()};
 $('pInstall').onclick=guard(async()=>{const q=$('pguid').value.trim();if(!q)return;$('pInstall').disabled=true;try{const j=await post('/api/plugins/install?q='+enc(q));$('pguid').value='';await installed(j)}finally{$('pInstall').disabled=false}});$('pguid').onkeydown=e=>{if(e.key==='Enter')$('pInstall').click()};
@@ -555,13 +569,17 @@ $('lkeep').onchange=guard(async()=>{const d=+$('lkeep').value;try{const c=await 
 
 // ---------- pages ----------
 let page='',here='';
-const route=guard(async()=>{const [a,...r]=location.hash.slice(1).split('/');const p=$('p-'+a)?a:'overview',id=decodeURIComponent(r.join('/'));
-  if(p==='settings'&&id&&id!==fid&&setDirty()){const to=location.hash;history.replaceState(null,'','#settings/'+enc(fid));if(!await ask('Discard unsaved changes?',h('p',{},'The changes to '+fileName(fid)+' are not saved.'),[{label:'Discard',value:1,cls:'pri danger'}]))return;history.replaceState(null,'',to)}
+const route=guard(async()=>{const [a,...r0]=location.hash.slice(1).split('/');const p=$('p-'+a)?a:'overview',tabS=(p==='mods'||p==='plugins')&&r0[0]==='settings',id=decodeURIComponent((tabS?r0.slice(1):r0).join('/')),ctx=p==='settings'?'settings':tabS?p:'';
+  if(ctx&&setDirty()){const w=wantFor(ctx,id);if(w!==fid){const to=location.hash;history.replaceState(null,'',edHash(ectx,fid));if(!await ask('Discard unsaved changes?',h('p',{},'The changes to '+fileName(fid)+' are not saved.'),[{label:'Discard',value:1,cls:'pri danger'}]))return;history.replaceState(null,'',to)}}
   page=p;document.querySelectorAll('.page').forEach(x=>x.classList.toggle('on',x.id==='p-'+p));document.querySelectorAll('nav a').forEach(x=>x.hash==='#'+p?x.setAttribute('aria-current','page'):x.removeAttribute('aria-current'));if(here!==location.hash)document.querySelector('main').scrollTop=0;here=location.hash;
+  [['mods','m'],['plugins','p']].forEach(([n,k])=>{$(k+'Inst').hidden=p===n&&tabS;$(k+'Set').hidden=!(p===n&&tabS);[...$(k+'tabs').children].forEach((x,i)=>i===(p===n&&tabS?1:0)?x.setAttribute('aria-current','page'):x.removeAttribute('aria-current'))});
   if(p==='console'){if(!es)openLog()}else closeLog();
-  if(p==='settings'){if(id&&id!==fid){base=sig();await openFile(id)}else if(!setDirty())await reopen()}
+  if(p==='mods'&&!modDirty())await loadMods();
+  if(ctx){ectx=ctx;const host=$(EDHOST[ctx]);if($('edwrap').parentNode!==host)host.append($('edwrap'));const w=wantFor(ctx,id);$('edset').hidden=!w;$('edNone').hidden=!!w;
+    if(!w){$('edNone').textContent=ctx==='mods'?'No settings files for this world yet. A mod creates its own the first time the world loads it.':'No plugin has a settings file yet. Plugins create theirs the first time they run.';drawFiles()}
+    else if(w!==fid){base=sig();await openFile(w)}else if(!setDirty())await reopen();else drawFiles()}
   if(p==='logs')await loadLogs(id);
-  if(p==='mods'&&!modDirty())await loadMods();if(p==='plugins')await loadPlugins();if(p==='worlds')await loadWorlds()});
+  if(p==='plugins')await loadPlugins();if(p==='worlds')await loadWorlds()});
 addEventListener('hashchange',route);addEventListener('beforeunload',e=>{if(setDirty()||modDirty()||uploading)e.preventDefault()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)closeLog();else{refresh();if(page==='console'&&!es)openLog()}});
 // theme: dark by default, light on request; the choice is kept in this browser
