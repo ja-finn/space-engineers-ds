@@ -699,27 +699,66 @@ func cfgFiles() []cfgFile {
 	return append(l, modStorageFiles()...)
 }
 
-// modStorageFiles lists the XML config files (.xml, .cfg) that mods keep in <world>/Storage/<workshop id>.sbm_<name>/.
-// The id is mod:<world>/<folder>/<file>. Other files there are the mods' own data and are left out.
+// modStorageFiles lists the XML config files (.xml, .cfg) that mods keep in a world's Storage folder.
+// The id is mod:<world>/<folder>/<file>, where <world> is the world's own folder. Other files there are the
+// mods' own data and are left out.
 func modStorageFiles() []cfgFile {
 	var l []cfgFile
-	m, _ := filepath.Glob(filepath.Join(instanceDir, "Saves", "*", "Storage", "*", "*"))
-	sort.Strings(m)
-	for _, p := range m {
-		if ext := strings.ToLower(filepath.Ext(p)); ext != ".xml" && ext != ".cfg" { // extensionless files are the mods' own data
-			continue
+	cfgs, _ := filepath.Glob(filepath.Join(instanceDir, "Saves", "*", "Sandbox_config.sbc"))
+	sort.Strings(cfgs)
+	for _, c := range cfgs {
+		world := filepath.Base(filepath.Dir(c))
+		m, _ := filepath.Glob(filepath.Join(modStorageDir(world), "*", "*"))
+		sort.Strings(m)
+		for _, p := range m {
+			if ext := strings.ToLower(filepath.Ext(p)); ext != ".xml" && ext != ".cfg" { // extensionless files are the mods' own data
+				continue
+			}
+			if st, err := os.Stat(p); err != nil || !st.Mode().IsRegular() || st.Size() > 4<<20 || !looksXML(p) {
+				continue
+			}
+			folder := filepath.Base(filepath.Dir(p))
+			file := filepath.Base(p)
+			l = append(l, cfgFile{"mod:" + world + "/" + folder + "/" + file, "Mod " + modFolderName(folder) + " (" + world + "): " + file, p})
 		}
-		if st, err := os.Stat(p); err != nil || !st.Mode().IsRegular() || st.Size() > 4<<20 || !looksXML(p) {
-			continue
-		}
-		dir := filepath.Dir(p)
-		folder := filepath.Base(dir)
-		world := filepath.Base(filepath.Dir(filepath.Dir(dir)))
-		file := filepath.Base(p)
-		l = append(l, cfgFile{"mod:" + world + "/" + folder + "/" + file, "Mod " + modFolderName(folder) + " (" + world + "): " + file, p})
 	}
 	return l
 }
+
+var sessionNameRe = regexp.MustCompile(`<SessionName>([^<]*)</SessionName>`)
+var badFolderChars = strings.NewReplacer("<", "-", ">", "-", ":", "-", "\"", "-", "/", "-", "\\", "-", "|", "-", "?", "-", "*", "-")
+
+// modStorageDir is the Storage folder that mods really use for a world. The game keeps it under a folder
+// named after the world's session name (SessionName in Sandbox_config.sbc, with characters that are not
+// allowed in a folder name replaced), which is not necessarily the folder the world loads from. If that
+// folder does not exist, the world's own Storage folder is used.
+func modStorageDir(world string) string {
+	own := filepath.Join(instanceDir, "Saves", world, "Storage")
+	b, err := os.ReadFile(filepath.Join(instanceDir, "Saves", world, "Sandbox_config.sbc"))
+	if err != nil {
+		return own
+	}
+	m := sessionNameRe.FindSubmatch(b)
+	if m == nil {
+		return own
+	}
+	var name string
+	if x := (struct {
+		S string `xml:",chardata"`
+	}{}); xml.Unmarshal([]byte("<S>"+string(m[1])+"</S>"), &x) == nil {
+		name = x.S
+	}
+	name = strings.TrimSpace(badFolderChars.Replace(name))
+	if name == "" || name == "." || name == ".." {
+		return own
+	}
+	if d := filepath.Join(instanceDir, "Saves", name, "Storage"); isDir(d) {
+		return d
+	}
+	return own
+}
+
+func isDir(p string) bool { st, err := os.Stat(p); return err == nil && st.IsDir() }
 
 var modFolderRe = regexp.MustCompile(`^\d+\.sbm_`)
 
@@ -746,11 +785,17 @@ func findCfg(id string) (cfgFile, bool) {
 }
 
 func handleFiles(w http.ResponseWriter, r *http.Request) {
-	type item struct{ ID, Label string }
+	type item struct{ ID, Label, Note string }
 	var out []item
 	for _, f := range cfgFiles() {
 		if _, err := os.Stat(f.Path); err == nil {
-			out = append(out, item{f.ID, f.Label})
+			note := ""
+			if strings.HasPrefix(f.ID, "mod:") { // where the mod really keeps it
+				if rel, err := filepath.Rel(filepath.Join(instanceDir, "Saves"), filepath.Dir(filepath.Dir(f.Path))); err == nil {
+					note = "Saves/" + filepath.ToSlash(rel)
+				}
+			}
+			out = append(out, item{f.ID, f.Label, note})
 		}
 	}
 	jsonOut(w, out)
