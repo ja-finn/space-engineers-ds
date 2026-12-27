@@ -216,7 +216,12 @@ function spark(){const svg=$('spark'),n=simHist.length,y=v=>49-Math.min(v,1.1)/1
 const ranks=['Player','Scripter','Moderator','Space master','Admin','Owner'];let plKey='';
 function players(){const l=S&&S.players||[],k=JSON.stringify([l,S&&S.process,addr()]);if(k===plKey)return;plKey=k;
   $('players').replaceChildren(...(l.length?l.map(p=>h('div',{class:'line'},h('span',{class:'grow'},p.name,' ',h('span',{class:'dim'},typeof p.promoteLevel==='number'?ranks[p.promoteLevel]:p.promoteLevel||'')),
+    (()=>{const lv=typeof p.promoteLevel==='number'?p.promoteLevel:-1,edit=lv>=0&&lv<5; // Owner cannot be changed
+      return [h('button',{disabled:!edit||lv>=4,title:'Raise the level by one','aria-label':'Promote '+p.name,onclick:()=>level(p,1)},'Promote'),h('button',{disabled:!edit||lv<=0,title:'Lower the level by one','aria-label':'Demote '+p.name,onclick:()=>level(p,-1)},'Demote')]})(),
     h('button',{onclick:()=>act(p,'kick')},'Kick'),h('button',{class:'danger',onclick:()=>act(p,'ban')},'Ban'))):[h('p',{class:'empty'},S&&S.process==='up'?'Nobody is online.'+(addr()?' Players can join at '+addr()+'.':''):'The server is stopped.')]))}
+// one step up or down; the server decides which levels exist (the scripter step only exists when the world enables it)
+const level=guard(async(p,d)=>{await post('/remote/players/'+p.clientId+'/'+(d>0?'promote':'demote'));await new Promise(r=>setTimeout(r,500));plKey='';await refresh();const q=(S&&S.players||[]).find(x=>String(x.clientId)===String(p.clientId));
+  toast(p.name+(q&&typeof q.promoteLevel==='number'?' is now '+ranks[q.promoteLevel].toLowerCase()+'.':' was '+(d>0?'promoted':'demoted')+'.'))});
 const act=guard(async(p,a)=>{const ban=a==='ban';if(!await ask((ban?'Ban ':'Kick ')+p.name+'?',h('p',{},ban?'They are disconnected and cannot join again until you remove them from the ban list in Settings.':'They are disconnected but can join again.'),[{label:ban?'Ban':'Kick',value:1,cls:ban?'pri danger':'pri'}]))return;
   await post('/remote/players/'+p.clientId+'/'+a);toast(p.name+(ban?' was banned.':' was kicked.'));refresh()});
 // PUBLIC_ADDRESS from compose.yaml; empty when it is not set. Adds the game port unless one is given.
