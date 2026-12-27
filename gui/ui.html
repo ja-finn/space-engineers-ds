@@ -94,6 +94,7 @@ main{grid-area:main;overflow:auto;padding:20px}.page{display:none;max-width:1120
 .odd{border:1px solid var(--wait);border-radius:8px;padding:10px 12px}.odd p{margin:4px 0}.odd pre{max-height:160px;overflow:auto;white-space:pre-wrap;font-size:12px;margin:8px 0}
 /* mods, plugins */
 .item{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.item:first-child{border-top:0}.item .t{flex:1;min-width:0;overflow-wrap:anywhere}
+.item .grip{cursor:grab;color:var(--dim);user-select:none;letter-spacing:-3px;padding:0 2px}.item .pos{width:60px;text-align:right}.item.drag{opacity:.4}.item.ovt{box-shadow:inset 0 2px 0 var(--fg)}.item.ovb{box-shadow:inset 0 -2px 0 var(--fg)}
 .item .n{width:22px;text-align:right;color:var(--dim)}.tag{font-size:12px;border-radius:4px;padding:1px 7px;background:var(--raise);color:var(--dim);white-space:nowrap}.tag.wait{color:var(--wait);background:var(--wait-bg)}.tag.ok{color:var(--ok)}
 .add{display:flex;gap:8px;flex-wrap:wrap}.add input[type=text]{flex:1;min-width:200px}
 /* worlds */
@@ -499,9 +500,23 @@ let mods=[],mLive=[],mBase='';const mId=()=>$('mworld').value,mSig=()=>mods.map(
 async function loadMods(){const l=(files.length?files:await api('/api/files')).filter(f=>f.ID.startsWith('world:')).map(f=>f.ID);const want=l.includes(mId())?mId():l.includes('world:'+liveW())?'world:'+liveW():l[0];
   $('mworld').replaceChildren(...l.map(w=>h('option',{value:w},w.slice(6)+(w==='world:'+liveW()?' (loaded)':''))));if(!want){$('mlist').replaceChildren(h('p',{class:'empty'},'Upload a world first.'));return}
   $('mworld').value=mPrev=want;const j=await api('/api/mods?id='+enc(want));mLive=j.active||[];mods=(j.staged||('savedAt' in j?[]:mLive)).map(x=>({...x}));mBase=mSig();drawMods()}
-function drawMods(){const live=new Set(mLive.map(m=>m.ID)),mv=(i,d)=>{const t=mods.splice(i,1)[0];mods.splice(i+d,0,t);drawMods();const b=$('mlist').children[i+d].querySelectorAll('button')[d<0?0:1];if(!b.disabled)b.focus()};
-  $('mlist').replaceChildren(...(mods.length?mods.map((m,i)=>h('div',{class:'item'},h('span',{class:'n num'},i+1),h('div',{class:'t'},/^\d+$/.test(m.ID)?h('a',{href:'https://steamcommunity.com/sharedfiles/filedetails/?id='+m.ID,target:'_blank',rel:'noopener'},m.Friendly||'Unnamed mod'):m.Friendly||m.ID,' ',live.has(m.ID)?null:h('span',{class:'tag wait'},'New'),h('div',{class:'dim mono'},m.ID)),
-    h('button',{class:'icon',disabled:i===0,'aria-label':'Move up',onclick:()=>mv(i,-1)},'↑'),h('button',{class:'icon',disabled:i===mods.length-1,'aria-label':'Move down',onclick:()=>mv(i,1)},'↓'),h('button',{class:'danger',onclick:()=>{mods.splice(i,1);drawMods()}},'Remove'))):[h('p',{class:'empty'},'This world has no mods. Paste a Workshop link above to add one.')]));bars()}
+function drawMods(){const live=new Set(mLive.map(m=>m.ID));let from=-1;
+  const clear=()=>$('mlist').querySelectorAll('.ovt,.ovb,.drag').forEach(x=>x.classList.remove('ovt','ovb','drag'));
+  const moveTo=(i,to,focus)=>{to=Math.max(0,Math.min(mods.length-1,to));if(to!==i){const t=mods.splice(i,1)[0];mods.splice(to,0,t)}drawMods();if(focus){const e=$('mlist').children[to].querySelector('input');if(e)e.focus()}};
+  $('mlist').replaceChildren(...(mods.length?mods.map((m,i)=>{
+    const pos=h('input',{class:'pos',type:'number',min:1,max:mods.length,value:i+1,'aria-label':'Position of '+(m.Friendly||m.ID),onchange:()=>{const v=parseInt(pos.value,10);if(isNaN(v))pos.value=i+1;else moveTo(i,v-1,true)}});
+    const below=(e,row)=>{const r=row.getBoundingClientRect();return e.clientY>r.top+r.height/2};
+    const row=h('div',{class:'item',
+      ondragstart:e=>{from=i;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',m.ID);row.classList.add('drag')},
+      ondragover:e=>{if(from<0)return;e.preventDefault();e.dataTransfer.dropEffect='move';clear2(row,below(e,row))},
+      ondrop:e=>{if(from<0)return;e.preventDefault();let to=i+(below(e,row)?1:0);const f=from;if(f<to)to--;from=-1;moveTo(f,to)},
+      ondragend:()=>{from=-1;row.draggable=false;clear()}},
+      h('span',{class:'grip',title:'Drag to reorder','aria-hidden':'true',onmousedown:()=>{row.draggable=true},onmouseup:()=>{row.draggable=false}},'\u22EE\u22EE'),pos,
+      h('div',{class:'t'},/^\d+$/.test(m.ID)?h('a',{href:'https://steamcommunity.com/sharedfiles/filedetails/?id='+m.ID,target:'_blank',rel:'noopener'},m.Friendly||'Unnamed mod'):m.Friendly||m.ID,' ',live.has(m.ID)?null:h('span',{class:'tag wait'},'New'),h('div',{class:'dim mono'},m.ID)),
+      h('button',{class:'danger',onclick:()=>{mods.splice(i,1);drawMods()}},'Remove'));
+    return row}):[h('p',{class:'empty'},'This world has no mods. Paste a Workshop link above to add one.')]));
+  function clear2(row,bel){$('mlist').querySelectorAll('.ovt,.ovb').forEach(x=>x.classList.remove('ovt','ovb'));row.classList.add(bel?'ovb':'ovt')}
+  bars()}
 async function saveMods(){await put('/api/mods?id='+enc(mId()),{Mods:mods});await loadMods();await loadPending()}
 $('mAdd').onclick=guard(async()=>{const q=$('madd').value.trim();if(!q)return;$('mAdd').disabled=true;try{const r=await api('/api/mods/lookup?q='+enc(q));const bad=[];let n=0;(r||[]).forEach(x=>{if(x.Warning&&x.Warning!=='no answer from Steam'){bad.push(x.ID+': '+x.Warning);return}if(mods.some(m=>m.ID===x.ID))return;mods.push({ID:x.ID,Friendly:x.Friendly||''});n++});
   $('madd').value='';drawMods();if(bad.length)toast('Not added: '+bad.join('; '),true);else if(!n)toast('Already in the list.')}finally{$('mAdd').disabled=false}});
