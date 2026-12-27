@@ -85,6 +85,7 @@ func handleWorlds(w http.ResponseWriter, r *http.Request) {
 		Modified   time.Time
 		Loaded     bool // named by the active server config
 		StagedLoad bool // will be loaded at the next start
+		ModFolder  string // the mods' storage folder for this world, if deleting the world would remove it too
 	}
 	out := []item{}
 	ents, _ := os.ReadDir(savesDir())
@@ -95,6 +96,7 @@ func handleWorlds(w http.ResponseWriter, r *http.Request) {
 		}
 		fi, _ := os.Stat(filepath.Join(d, "Sandbox.sbc"))
 		it := item{Name: e.Name(), SizeMB: dirSize(d) >> 20, Loaded: e.Name() == active, StagedLoad: staged != "" && e.Name() == staged}
+		it.ModFolder = removableModFolder(e.Name())
 		if fi != nil {
 			it.Modified = fi.ModTime()
 		}
@@ -175,12 +177,20 @@ func handleWorldDelete(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "this world is the one the server loads (or will load); select another world first", 409)
 		return
 	}
+	mf := removableModFolder(name) // decided before the world's files are gone
 	if err := os.RemoveAll(d); err != nil {
 		fail(w, 500, err)
 		return
 	}
 	procLog.add(fmt.Sprintf("[gui] world %q deleted permanently", name))
-	jsonOut(w, map[string]string{"deleted": name})
+	out := map[string]string{"deleted": name}
+	if mf != "" {
+		if err := os.RemoveAll(filepath.Join(savesDir(), mf)); err == nil {
+			procLog.add(fmt.Sprintf("[gui] mod settings folder %q removed with the world", mf))
+			out["alsoRemoved"] = mf
+		}
+	}
+	jsonOut(w, out)
 }
 
 // GET /api/world/backup?name=X[&full=1] -> zip of the world folder (without its autosave Backup/ folder unless full=1).
@@ -234,4 +244,111 @@ func handleWorldBackup(w http.ResponseWriter, r *http.Request) {
 		_, err = io.Copy(fw, in)
 		return err
 	})
+}
+
+// worldsUsing returns the worlds whose mod storage folder (see sessionFolder) is the given folder.
+func worldsUsing(folder string) []string {
+	var l []string
+	ents, _ := os.ReadDir(savesDir())
+	for _, e := range ents {
+		if _, ok := worldDir(e.Name()); ok && e.IsDir() && sessionFolder(e.Name()) == folder {
+			l = append(l, e.Name())
+		}
+	}
+	return l
+}
+
+// removableModFolder is the mods' storage folder that goes away with a world: it is named after the world's
+// session name, is not a world itself, is not the world's own folder, and no other world uses it. Else "".
+func removableModFolder(world string) string {
+	f := sessionFolder(world)
+	if f == "" || f == world {
+		return ""
+	}
+	if _, isW := worldDir(f); isW || !isDir(filepath.Join(savesDir(), f)) {
+		return ""
+	}
+	for _, u := range worldsUsing(f) {
+		if u != world {
+			return ""
+		}
+	}
+	return f
+}
+
+// runningUses reports whether the folder holds the mod settings of the world the server is running right now.
+func runningUses(folder string) bool {
+	if !isRunning() {
+		return false
+	}
+	active, _ := loadedWorld()
+	for _, u := range worldsUsing(folder) {
+		if u == active {
+			return true
+		}
+	}
+	return false
+}
+
+// GET /api/leftovers  -> folders in Saves that are not worlds, and which worlds' mods still use them
+// DELETE /api/leftovers?name=X -> deletes one (not while the running world's mods use it)
+func handleLeftovers(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodDelete {
+		name := r.URL.Query().Get("name")
+		if name == "" || name != filepath.Base(name) || strings.HasPrefix(name, ".") {
+			http.Error(w, "bad name", 400)
+			return
+		}
+		d := filepath.Join(savesDir(), name)
+		if !isDir(d) {
+			http.Error(w, "no such folder", 404)
+			return
+		}
+		if _, isW := worldDir(name); isW {
+			http.Error(w, name+" is a world; delete it from its card", 409)
+			return
+		}
+		if runningUses(name) {
+			http.Error(w, "this folder is part of the running world; stop the server before deleting it", 409)
+			return
+		}
+		if err := os.RemoveAll(d); err != nil {
+			fail(w, 500, err)
+			return
+		}
+		procLog.add(fmt.Sprintf("[gui] leftover folder %q deleted", name))
+		jsonOut(w, map[string]string{"deleted": name})
+		return
+	}
+	type item struct {
+		Name     string
+		SizeMB   int64
+		Kind     string // "mods", "upload" or "other"
+		UsedBy   []string
+		Running  bool // part of the world the server is running now
+		Modified time.Time
+	}
+	out := []item{}
+	ents, _ := os.ReadDir(savesDir())
+	for _, e := range ents {
+		if !e.IsDir() {
+			continue
+		}
+		if _, isW := worldDir(e.Name()); isW {
+			continue
+		}
+		d := filepath.Join(savesDir(), e.Name())
+		it := item{Name: e.Name(), SizeMB: dirSize(d) >> 20, Kind: "other", UsedBy: worldsUsing(e.Name()), Running: runningUses(e.Name())}
+		if strings.HasSuffix(e.Name(), ".uploading") {
+			it.Kind = "upload"
+		} else if isDir(filepath.Join(d, "Storage")) {
+			it.Kind = "mods"
+		}
+		if fi, err := e.Info(); err == nil {
+			it.Modified = fi.ModTime()
+		}
+		out = append(out, it)
+	}
+	sort.Slice(out, func(i, j int) bool { return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name) })
+	jsonOut(w, out)
 }

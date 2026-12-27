@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log"
 	"net/http"
 	"net/http/httputil"
@@ -449,7 +450,17 @@ func handleWorldUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	dest := filepath.Join(instanceDir, "Saves", name)
-	if _, err := os.Stat(dest); err == nil && r.URL.Query().Get("overwrite") != "1" {
+	// Only a real world is a conflict. A folder that is not a world (the mods' storage for a session name, or
+	// a leftover) is merged into, and never deleted.
+	_, isWorld := worldDir(name)
+	var existing bool
+	if st, err := os.Stat(dest); err == nil && st.IsDir() {
+		existing = true
+	}
+	if isWorld && r.URL.Query().Get("overwrite") != "1" {
+		// read the rest of the upload first, or a browser that is still sending sees a dropped connection
+		// instead of this answer
+		_, _ = io.Copy(io.Discard, http.MaxBytesReader(w, r.Body, 4<<30))
 		http.Error(w, "a world named "+name+" already exists", 409)
 		return
 	}
@@ -544,15 +555,61 @@ func handleWorldUpload(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if r.URL.Query().Get("overwrite") == "1" {
-		_ = os.RemoveAll(dest)
-	}
-	if err := os.Rename(stage, dest); err != nil {
-		fail(w, 500, err)
-		return
+	if existing && !isWorld {
+		if err := mergeOver(stage, dest); err != nil {
+			fail(w, 500, err)
+			return
+		}
+	} else {
+		if r.URL.Query().Get("overwrite") == "1" {
+			_ = os.RemoveAll(dest)
+		}
+		if err := os.Rename(stage, dest); err != nil {
+			fail(w, 500, err)
+			return
+		}
 	}
 	procLog.add(fmt.Sprintf("[gui] world %q uploaded (%d MB zip)", name, n>>20))
 	jsonOut(w, map[string]any{"name": name, "loadWorld": `Z:\instance\Saves\` + name})
+}
+
+// mergeOver moves an unpacked world (stage) into a folder that exists but is not a world. Files in the
+// existing Storage folder are the mods' current settings and are kept; everything else comes from the upload.
+func mergeOver(stage, dest string) error {
+	ents, err := os.ReadDir(stage)
+	if err != nil {
+		return err
+	}
+	for _, e := range ents {
+		src, dst := filepath.Join(stage, e.Name()), filepath.Join(dest, e.Name())
+		if e.IsDir() && e.Name() == "Storage" && isDir(dst) {
+			err = filepath.WalkDir(src, func(p string, d fs.DirEntry, werr error) error {
+				if werr != nil || d.IsDir() {
+					return werr
+				}
+				rel, _ := filepath.Rel(src, p)
+				t := filepath.Join(dst, rel)
+				if _, serr := os.Stat(t); serr == nil {
+					return nil // keep the mod's current file
+				}
+				if merr := os.MkdirAll(filepath.Dir(t), 0o755); merr != nil {
+					return merr
+				}
+				return os.Rename(p, t)
+			})
+			if err != nil {
+				return err
+			}
+			continue
+		}
+		if err := os.RemoveAll(dst); err != nil {
+			return err
+		}
+		if err := os.Rename(src, dst); err != nil {
+			return err
+		}
+	}
+	return os.RemoveAll(stage)
 }
 
 // ---------- log streaming (SSE) ----------
@@ -728,19 +785,17 @@ func modStorageFiles() []cfgFile {
 var sessionNameRe = regexp.MustCompile(`<SessionName>([^<]*)</SessionName>`)
 var badFolderChars = strings.NewReplacer("<", "-", ">", "-", ":", "-", "\"", "-", "/", "-", "\\", "-", "|", "-", "?", "-", "*", "-")
 
-// modStorageDir is the Storage folder that mods really use for a world. The game keeps it under a folder
-// named after the world's session name (SessionName in Sandbox_config.sbc, with characters that are not
-// allowed in a folder name replaced), which is not necessarily the folder the world loads from. If that
-// folder does not exist, the world's own Storage folder is used.
-func modStorageDir(world string) string {
-	own := filepath.Join(instanceDir, "Saves", world, "Storage")
+// sessionFolder is the name of the Saves folder the game uses for a world's mod storage: the world's session
+// name (SessionName in Sandbox_config.sbc) with characters that are not allowed in a folder name replaced.
+// Empty if it cannot be told.
+func sessionFolder(world string) string {
 	b, err := os.ReadFile(filepath.Join(instanceDir, "Saves", world, "Sandbox_config.sbc"))
 	if err != nil {
-		return own
+		return ""
 	}
 	m := sessionNameRe.FindSubmatch(b)
 	if m == nil {
-		return own
+		return ""
 	}
 	var name string
 	if x := (struct {
@@ -750,12 +805,21 @@ func modStorageDir(world string) string {
 	}
 	name = strings.TrimSpace(badFolderChars.Replace(name))
 	if name == "" || name == "." || name == ".." {
-		return own
+		return ""
 	}
-	if d := filepath.Join(instanceDir, "Saves", name, "Storage"); isDir(d) {
-		return d
+	return name
+}
+
+// modStorageDir is the Storage folder that mods really use for a world. The game keeps it under a folder
+// named after the world's session name, which is not necessarily the folder the world loads from. If that
+// folder does not exist, the world's own Storage folder is used.
+func modStorageDir(world string) string {
+	if name := sessionFolder(world); name != "" {
+		if d := filepath.Join(instanceDir, "Saves", name, "Storage"); isDir(d) {
+			return d
+		}
 	}
-	return own
+	return filepath.Join(instanceDir, "Saves", world, "Storage")
 }
 
 func isDir(p string) bool { st, err := os.Stat(p); return err == nil && st.IsDir() }
@@ -1391,6 +1455,7 @@ func main() {
 	mux.HandleFunc("/api/command", handleCommand)
 	mux.HandleFunc("/api/world", handleWorldUpload)
 	mux.HandleFunc("/api/worlds", handleWorlds)
+	mux.HandleFunc("/api/leftovers", handleLeftovers)
 	mux.HandleFunc("/api/world/use", handleWorldUse)
 	mux.HandleFunc("/api/world/backup", handleWorldBackup)
 	mux.HandleFunc("/api/world/thumb", handleWorldThumb)
