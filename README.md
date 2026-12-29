@@ -1,14 +1,17 @@
-# Space Engineers DS + Torch + web UI in Docker
+# Headless Space Engineers DS + Torch + web UI in Docker
 
-Linux container that runs the SE Dedicated Server and Torch under Wine 11, with a small web UI
+Linux container that runs the SE Dedicated Server and Torch under Wine 11, with a web UI
 (start/stop/restart, live logs, console command, players, staged config editing).
 
 ![The Overview page of the web UI: simulation speed, players online, CPU and memory, the player list with kick and ban, and the watchdog](docs/overview.png)
 
-    docker compose up -d --build
+    1. Clone the repo: git clone https://github.com/ja-finn/space-engineers-ds.git
+    2. docker compose up -d --build
+
     # UI: http://<host>:8080   (optional: GUI_PASSWORD in compose.yaml turns on HTTP basic auth: any username, that password)
     # first start downloads the DS (~9 GB) and Torch; progress shows in the UI's process log
-    docker compose cp ./MyWorld sedsd:/instance/Saves/MyWorld    # folder that contains Sandbox.sbc, then press Start
+
+    Prepare your world in single player, make a copy of your save and either docker compose cp ./MyWorld sedsd:/instance/Saves/MyWorld or upload through the GUI. The world can be zipped if uploading through the UI.   # folder that contains Sandbox.sbc, then press Start
 
 Notes
 - Needs `/dev/ntsync` on the host (Linux 6.14+, `modprobe ntsync`; on Debian 13 use the backports kernel). It cuts idle CPU by about a fifth.
