@@ -26,6 +26,7 @@ services:
       # PUBLIC_ADDRESS: play.example.com   # optional: address players join at, shown in the web UI for copying. Add :port if it is not the game port
       # UPDATE_DS_ON_START: "true"
       AUTOSTART: "true"
+      TZ: ${TZ:-UTC}                       # time zone for log timestamps, e.g. Europe/Oslo. Put TZ=Europe/Oslo in a .env file next to this one to change it
     volumes:
       - ds:/ds
       - steamcmd:/opt/steamcmd

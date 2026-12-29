@@ -14,6 +14,7 @@ Linux container that runs the SE Dedicated Server and Torch under Wine 11, with 
     Prepare your world in single player, make a copy of your save and either docker compose cp ./MyWorld sedsd:/instance/Saves/MyWorld or upload through the GUI. The world can be zipped if uploading through the UI.   # folder that contains Sandbox.sbc, then press Start
 
 Notes
+- Log timestamps are UTC by default. For another time zone put `TZ=Europe/Oslo` (any tz database name) in a `.env` file next to `compose.yaml`, then `docker compose up -d`.
 - Needs `/dev/ntsync` on the host (Linux 6.14+, `modprobe ntsync`; on Debian 13 use the backports kernel). It cuts idle CPU by about a fifth.
   On older hosts remove the `devices:` entry from `compose.yaml`; the server then runs with the slower standard Wine sync.
 - Volumes: `ds` (game + Torch + logs), `steamcmd`, `instance` (worlds, server config, TorchRemote token).
