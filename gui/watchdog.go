@@ -6,6 +6,8 @@ package main
 //   - Hang detection is dormant until the world has loaded and simulates once. From then on, a server that hangs
 //     (TorchRemote not answering, or simulation speed ~0) for longer than the timeout is stopped (graceful if it
 //     still answers, otherwise killed) and started again.
+//   - TorchRemote can keep answering from a process that is frozen (a crash handler that never finishes), with status
+//     and simulation speed unchanged. Its uptime then stops advancing; that counts as a hang as well.
 //   - A server that hangs while loading never gets that far, so loading has its own, much longer limit (0 = none).
 //   - Restarts that do not lead to a healthy server are counted, with a growing pause between them. After too many
 //     in a row the watchdog gives up until someone presses Start (0 = never give up).
@@ -56,6 +58,9 @@ var wd struct {
 	badSince     time.Time
 	healthySince time.Time
 	armedFor     time.Time // start time of the process that has been healthy; hang detection is active for it
+	uptime       string    // last uptime TorchRemote reported, and when it last changed (a frozen process keeps answering with the same value)
+	uptimeAt     time.Time
+	uptimeFor    time.Time // start time of the process the two fields above belong to
 	attempts     int
 	gaveUp       bool
 	last         string
@@ -146,11 +151,13 @@ func wdTick() {
 	var v struct {
 		Status   int
 		SimSpeed float64
+		Uptime   string
 	}
 	b, err := remoteDo("GET", "/server/status", nil, 3*time.Second)
 	answered := err == nil && json.Unmarshal(b, &v) == nil
+	stuck := answered && wdUptimeStuck(v.Uptime, started)
 	// status 2 = running; the simulation speed is ~0 when the game loop is stuck
-	if answered && v.Status == 2 && v.SimSpeed >= 0.02 {
+	if answered && v.Status == 2 && v.SimSpeed >= 0.02 && !stuck {
 		wd.mu.Lock()
 		wd.badSince, wd.armedFor = time.Time{}, started
 		if wd.healthySince.IsZero() {
@@ -182,10 +189,30 @@ func wdTick() {
 	reason := fmt.Sprintf("no healthy server for %ds", int(bad.Seconds()))
 	if !answered {
 		reason += " (TorchRemote does not answer)"
+	} else if stuck {
+		reason += fmt.Sprintf(" (TorchRemote still answers, but its uptime has been stuck at %s)", v.Uptime)
+		answered = false // a frozen process cannot save; do not wait for a graceful stop
 	} else {
 		reason += fmt.Sprintf(" (status %d, simulation speed %.2f)", v.Status, v.SimSpeed)
 	}
 	wdRecover(c, reason, answered)
+}
+
+// wdUptimeStuck: the uptime TorchRemote reports has not changed for wdUptimeFreeze. It counts in seconds, so a
+// healthy server never repeats a value that long, whether or not anybody is online or the game is paused when empty.
+const wdUptimeFreeze = 30 * time.Second
+
+func wdUptimeStuck(up string, started time.Time) bool {
+	if up == "" { // an older TorchRemote without the field: nothing to compare
+		return false
+	}
+	wd.mu.Lock()
+	defer wd.mu.Unlock()
+	if !wd.uptimeFor.Equal(started) || up != wd.uptime {
+		wd.uptimeFor, wd.uptime, wd.uptimeAt = started, up, time.Now()
+		return false
+	}
+	return time.Since(wd.uptimeAt) >= wdUptimeFreeze
 }
 
 func wdGiveUp(why string) {
