@@ -358,6 +358,8 @@ func handleState(w http.ResponseWriter, r *http.Request) {
 							}
 						}
 					}
+					p = realPlayers(p)
+					noteMemberCount(len(p), st["torch"])
 					st["players"] = p
 				}
 			}
@@ -1483,7 +1485,7 @@ func main() {
 	mux.HandleFunc("/api/raw", handleRaw)
 	mux.HandleFunc("/api/snapshot", handleSnapshot)
 	mux.HandleFunc("/api/snapshot/restore", handleSnapshot)
-	mux.Handle("/remote/", proxy)
+	mux.Handle("/remote/", onlySteamPlayers(proxy))
 
 	srv := &http.Server{Addr: listen, Handler: auth(mux)}
 	go func() {
