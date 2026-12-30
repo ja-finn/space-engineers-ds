@@ -21,6 +21,8 @@ Notes
 - Edits are saved for the next start, or applied at once with "Save and restart". Settings > History can restore older versions.
 - Pinned: Debian digest, Wine 11.0.0.0, winetricks 20260125, Torch build 407, TorchRemote 1.0.13 (all sha256-checked).
   Not pinnable: the DS itself (Steam) and steamcmd.
+- The pins only decide what a fresh install downloads. Torch updates itself (and the DS and plugins) at start when
+  "Get Torch updates" / "Get plugin updates" are on under Settings > Torch; both default to off.
 - Stop = world save through TorchRemote. Torch itself ignores SIGTERM/SIGINT, so always stop through the UI or `docker stop` (the supervisor handles it).
 - Logs page: every log by day, with search across days and download. Torch never deletes old logs; "Delete logs after" on that page does (off by default).
 - `PUBLIC_ADDRESS` in `compose.yaml` is shown in the UI as the join address, ready to copy. Leave it out to hide it.
