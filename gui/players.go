@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strconv"
 	"sync"
+	"time"
 )
 
 // Steam individual accounts: 76561197960265728 (account 0) up to, not including, 76561197960265728 + 2^32.
@@ -32,22 +33,33 @@ func realPlayers(p []map[string]any) []map[string]any {
 	return out
 }
 
+// A join shows up in TorchRemote's member count a moment before the player appears in its list, so a mismatch
+// is only logged once it has lasted this long.
+const memberMismatchAfter = 30 * time.Second
+
 var (
-	countMu   sync.Mutex
-	countSeen [2]int
+	countMu     sync.Mutex
+	countPair   [2]int
+	countSince  time.Time
+	countLogged bool
 )
 
-// noteMemberCount logs when the filtered list and TorchRemote's own member count disagree, once per pair of numbers.
+// noteMemberCount logs when the filtered list and TorchRemote's own member count have disagreed for
+// memberMismatchAfter, once per pair of numbers.
 func noteMemberCount(shown int, status any) {
 	m, _ := status.(map[string]any)
 	f, ok := m["memberCount"].(float64)
-	if !ok || int(f) == shown {
-		return
-	}
 	countMu.Lock()
 	defer countMu.Unlock()
-	if now := [2]int{shown, int(f)}; now != countSeen {
-		countSeen = now
+	if !ok || int(f) == shown {
+		countSince, countLogged = time.Time{}, false
+		return
+	}
+	if now := [2]int{shown, int(f)}; now != countPair || countSince.IsZero() {
+		countPair, countSince, countLogged = now, time.Now(), false
+	}
+	if !countLogged && time.Since(countSince) >= memberMismatchAfter {
+		countLogged = true
 		procLog.add("[gui] player list shows " + strconv.Itoa(shown) + " but TorchRemote counts " + strconv.Itoa(int(f)) + " members")
 	}
 }
