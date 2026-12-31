@@ -168,9 +168,12 @@ dialog::backdrop{background:#000a}dialog h2{font-size:17px;margin-bottom:10px}di
   <div class="tabs" id="ptabs"><a href="#plugins">Installed</a><a href="#plugins/settings">Settings</a></div>
   <div id="pInst"><div class="panel" id="plist" style="margin-bottom:12px"></div>
   <div class="panel"><h2 style="margin-bottom:10px">Install a plugin</h2><div class="add"><input type="text" id="pguid" placeholder="torchapi.com link or plugin GUID" aria-label="Plugin link or GUID"><button class="pri" id="pInstall">Install</button><label class="btn" tabindex="0" id="pzipL">Upload zip<input type="file" id="pzip" accept=".zip" hidden></label></div></div></div><div id="pSet" hidden></div></div>
-<div class="page" id="p-worlds"><div class="head"><h1 class="grow">Worlds</h1></div><div class="worlds" id="wlist"></div>
+<div class="page" id="p-worlds"><div class="head"><h1 class="grow">Worlds</h1><select id="rworld" aria-label="World" hidden></select></div>
+  <div class="tabs" id="wtabs"><a href="#worlds">Worlds</a><a href="#worlds/restore">Restore</a></div>
+  <div id="wMain"><div class="worlds" id="wlist"></div>
   <div class="panel" id="wleft" hidden style="margin:12px 0"></div>
   <label class="drop" id="drop"><input type="file" id="wzip" accept=".zip" style="position:absolute;opacity:0;width:1px"><b>Upload a world</b><div class="dim" id="dropT">Drop a zip here or click to choose one. It must contain the folder with Sandbox.sbc.</div><progress id="wprog" max="100" hidden></progress></label></div>
+  <div id="wRest" hidden></div></div>
 </main>
 <div id="toasts" popover="manual" role="status" aria-live="polite"></div>
 <script>
@@ -540,15 +543,22 @@ $('pzip').onchange=guard(async()=>{const f=$('pzip').files[0];if(!f)return;try{a
 // ---------- worlds ----------
 async function loadWorlds(){const j=await api('/api/worlds');const ws=j.worlds.sort((a,b)=>b.Loaded-a.Loaded);$('wlist').replaceChildren(...(ws.length?ws.map(w=>{const pic=h('div',{class:'pic'}),live=w.Loaded&&j.running;pic.style.backgroundImage='url("/api/world/thumb?name='+enc(w.Name)+'")';const next=w.StagedLoad&&!w.Loaded,sz=w.SizeMB>=1024?(w.SizeMB/1024).toFixed(1)+' GB':w.SizeMB?w.SizeMB+' MB':'Under 1 MB';
   return h('div',{class:'panel world'},pic,h('div',{class:'b'},h('div',{},h('h2',{},w.Name),h('div',{class:'dim'},sz+', saved '+when(w.Modified))),live||w.Loaded||next?h('div',{},h('span',{class:'tag '+(next?'wait':'ok')},next?'Loads at the next start':live?'Running now':j.staged&&j.staged!==w.Name?'Loaded last time':'Loads when you start')):null,
-    live?h('p',{class:'dim',style:'font-size:13px'},'Stop the server to download or delete this world.'):h('div',{class:'a'},(w.Loaded&&(!j.staged||j.staged===w.Name))||next?null:h('button',{class:'pri',onclick:guard(()=>useWorld(w.Name))},'Load'),h('a',{class:'btn',href:'/api/world/backup?name='+enc(w.Name)},'Download'),h('button',{onclick:guard(()=>restoreWorld(w.Name))},'Restore'),w.Loaded||next?null:h('button',{class:'danger',onclick:guard(()=>delWorld(w.Name,w.ModFolder))},'Delete'))))}):[h('p',{class:'empty'},'No worlds yet. Upload one below to get started.')]));await loadLeftovers()}
+    live?h('p',{class:'dim',style:'font-size:13px'},'Stop the server to download or delete this world.'):h('div',{class:'a'},(w.Loaded&&(!j.staged||j.staged===w.Name))||next?null:h('button',{class:'pri',onclick:guard(()=>useWorld(w.Name))},'Load'),h('a',{class:'btn',href:'/api/world/backup?name='+enc(w.Name)},'Download'),w.Loaded||next?null:h('button',{class:'danger',onclick:guard(()=>delWorld(w.Name,w.ModFolder))},'Delete'))))}):[h('p',{class:'empty'},'No worlds yet. Upload one below to get started.')]));await loadLeftovers()}
 async function useWorld(n){const up=S&&S.process==='up';const btns=up?[{label:'At the next start',value:'later',cls:' '},{label:'Restart now',value:'now'}]:[{label:'Use this world',value:'later'}];
   const v=await ask('Load '+n+'?',h('p',{},up?'The current world is saved before a restart.'+kickNote():'The server loads it when you start it.'),btns);if(!v)return;await post('/api/world/use?name='+enc(n));await loadPending();if(v==='now')await restart();else toast(n+' loads at the next start.');await reloadForms();await loadWorlds()}
 async function delWorld(n,mf){if(!await ask('Delete '+n+'?',h('p',{},'The world, its backups and any kept pre-restore files are deleted from the server for good. Download it first if you may want it back.'+(mf?' Its mod settings folder, '+mf+', is deleted too.':'')),[{label:'Delete world',value:1,cls:'pri danger'}]))return;const j=await del('/api/world?name='+enc(n));toast(n+' was deleted'+(j&&j.alsoRemoved?', with its mod settings folder.':'.'));await loadWorlds();loadFiles(true)}
-async function restoreWorld(n){const l=await api('/api/world/saves?name='+enc(n));
-  if(!l.length){toast(n+' has no saved copies yet. The game makes them when it autosaves.',true);return}
-  const sz=s=>s.SizeMB>=1024?(s.SizeMB/1024).toFixed(1)+' GB':s.SizeMB?s.SizeMB+' MB':'under 1 MB',sel=h('select',{'aria-label':'Saved copy'},l.map(s=>h('option',{value:s.Name},when(s.Time)+', '+sz(s))));
-  if(!await ask('Restore '+n+'?',[h('p',{},'The world goes back to the saved copy you pick. Anything done after that save is lost. The files it has now are kept on the server, and the last 3 such sets are kept.'),sel],[{label:'Restore',value:1,cls:'pri danger'}]))return;
-  await api('/api/world/restore?name='+enc(n)+'&save='+enc(sel.value),{method:'POST'});toast(n+' was restored to '+sel.selectedOptions[0].textContent+'.');await loadWorlds()}
+// the Restore tab: the game's own timestamped copies of a world (<world>/Backup)
+async function loadRestore(){const j=await api('/api/worlds'),ws=j.worlds.map(w=>w.Name),box=$('wRest'),sel=$('rworld');
+  if(!ws.length){sel.hidden=true;box.replaceChildren(h('p',{class:'empty'},'No worlds yet. Upload one on the Worlds tab.'));return}
+  const want=ws.includes(sel.value)?sel.value:ws.includes(j.active)?j.active:ws[0];
+  sel.replaceChildren(...ws.map(n=>h('option',{value:n},n+(n===j.active?' (loaded)':''))));sel.value=want;sel.hidden=ws.length<2;
+  const live=j.running&&want===j.active,l=await api('/api/world/saves?name='+enc(want)),sz=s=>s.SizeMB>=1024?(s.SizeMB/1024).toFixed(1)+' GB':s.SizeMB?s.SizeMB+' MB':'Under 1 MB';
+  box.replaceChildren(h('p',{class:'dim',style:'margin-bottom:12px'},'The game keeps copies of the world each time it saves. Restoring one puts the world back to that moment. How many copies are kept is set by Backup saves to keep in the server settings.'),
+    live?h('p',{class:'tag wait',style:'display:inline-block;margin-bottom:12px'},'Stop the server to restore '+want+'.'):null,
+    h('div',{class:'panel'},l.length?l.map(s=>h('div',{class:'item'},h('div',{class:'t'},when(s.Time)),h('span',{class:'dim'},sz(s)),h('button',{class:'danger',disabled:live,onclick:guard(()=>restoreSave(want,s))},'Restore'))):h('p',{class:'empty'},'No saved copies of '+want+' yet. The game makes them when it saves.')))}
+async function restoreSave(n,s){if(!await ask('Restore '+n+'?',h('p',{},'The world goes back to the copy from '+when(s.Time)+'. Anything done after that is lost. The files it has now are kept on the server, and the last 3 such sets are kept.'),[{label:'Restore',value:1,cls:'pri danger'}]))return;
+  await api('/api/world/restore?name='+enc(n)+'&save='+enc(s.Name),{method:'POST'});toast(n+' was restored to '+when(s.Time)+'.');await loadWorlds();await loadRestore()}
+$('rworld').onchange=guard(loadRestore);
 const leftKind={mods:'Mod settings',upload:'Unfinished upload',other:'Not a world'};
 async function loadLeftovers(){const l=await api('/api/leftovers')||[],box=$('wleft');box.hidden=!l.length;if(!l.length){box.replaceChildren();return}
   box.replaceChildren(h('h2',{style:'margin-bottom:4px'},'Leftover folders'),h('p',{class:'dim',style:'margin-bottom:6px;font-size:13px'},'Folders in Saves that are not worlds. Mods keep their settings in a folder named after a world\u2019s session name. A folder a world still uses can be deleted, but its mods then start from their defaults.'),
@@ -606,6 +616,7 @@ let page='',here='';
 const route=guard(async()=>{const [a,...r0]=location.hash.slice(1).split('/');const p=$('p-'+a)?a:'overview',tabS=(p==='mods'||p==='plugins')&&r0[0]==='settings',id=decodeURIComponent((tabS?r0.slice(1):r0).join('/')),ctx=p==='settings'?'settings':tabS?p:'';
   if(ctx&&setDirty()){const w=wantFor(ctx,id);if(w!==fid){const to=location.hash;history.replaceState(null,'',edHash(ectx,fid));if(!await ask('Discard unsaved changes?',h('p',{},'The changes to '+fileName(fid)+' are not saved.'),[{label:'Discard',value:1,cls:'pri danger'}]))return;history.replaceState(null,'',to)}}
   page=p;document.querySelectorAll('.page').forEach(x=>x.classList.toggle('on',x.id==='p-'+p));document.querySelectorAll('nav a').forEach(x=>x.hash==='#'+p?x.setAttribute('aria-current','page'):x.removeAttribute('aria-current'));if(here!==location.hash)document.querySelector('main').scrollTop=0;here=location.hash;
+  const tabR=p==='worlds'&&r0[0]==='restore';$('wMain').hidden=tabR;$('rworld').hidden=!tabR||$('rworld').options.length<2;$('wRest').hidden=!tabR;[...$('wtabs').children].forEach((x,i)=>i===(tabR?1:0)?x.setAttribute('aria-current','page'):x.removeAttribute('aria-current'));
   [['mods','m'],['plugins','p']].forEach(([n,k])=>{$(k+'Inst').hidden=p===n&&tabS;$(k+'Set').hidden=!(p===n&&tabS);[...$(k+'tabs').children].forEach((x,i)=>i===(p===n&&tabS?1:0)?x.setAttribute('aria-current','page'):x.removeAttribute('aria-current'))});
   if(p==='console'){if(!es)openLog()}else closeLog();
   if(p==='mods'&&!modDirty())await loadMods();
@@ -613,7 +624,7 @@ const route=guard(async()=>{const [a,...r0]=location.hash.slice(1).split('/');co
     if(!w){$('edNone').textContent=ctx==='mods'?'No settings files for this world yet. A mod creates its own the first time the world loads it.':'No plugin has a settings file yet. Plugins create theirs the first time they run.';drawFiles()}
     else if(w!==fid){base=sig();await openFile(w)}else if(!setDirty())await reopen();else drawFiles()}
   if(p==='logs')await loadLogs(id);
-  if(p==='plugins')await loadPlugins();if(p==='worlds')await loadWorlds()});
+  if(p==='plugins')await loadPlugins();if(p==='worlds'){await loadWorlds();if(tabR)await loadRestore()}});
 addEventListener('hashchange',route);addEventListener('beforeunload',e=>{if(setDirty()||modDirty()||uploading)e.preventDefault()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)closeLog();else{refresh();if(page==='console'&&!es)openLog()}});
 // theme: dark by default, light on request; the choice is kept in this browser
