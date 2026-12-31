@@ -5,8 +5,8 @@
 set -eu
 DS_DIR=${DS_DIR:-/ds}; INSTANCE_DIR=${INSTANCE_DIR:-/instance}
 # Pinned downloads; override via env to move to a newer build (then also set the matching *_SHA256).
-TORCH_URL=${TORCH_URL:-https://build.torchapi.com/job/Torch/job/master/407/artifact/bin/torch-server.zip}
-TORCH_SHA256=${TORCH_SHA256:-cd63495d2075e467921c9ce7b78ec155b764a789dffb0a39e7d50634e0a12518}
+TORCH_URL=${TORCH_URL:-https://build.torchapi.com/job/Torch/job/master/408/artifact/bin/torch-server.zip}
+TORCH_SHA256=${TORCH_SHA256:-b19d5e2559ca55613f0e0c81f62317d6f0323654be395ff64959e45534a71ff8}
 TORCHREMOTE_URL=${TORCHREMOTE_URL:-https://torchapi.com/plugin/download/284017F3-9682-4841-A544-EB04DB8CB9BA}
 TORCHREMOTE_SHA256=${TORCHREMOTE_SHA256:-1275c4d4303608e26aef89372b1deaf711fa42b39c44f2e7516ec5297d6266a2}
 say() { echo "[bootstrap] $*"; }

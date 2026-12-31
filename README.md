@@ -19,7 +19,7 @@ Notes
   On older hosts remove the `devices:` entry from `compose.yaml`; the server then runs with the slower standard Wine sync.
 - Volumes: `ds` (game + Torch + logs), `steamcmd`, `instance` (worlds, server config, TorchRemote token).
 - Edits are saved for the next start, or applied at once with "Save and restart". Settings > History can restore older versions.
-- Pinned: Debian digest, Wine 11.0.0.0, winetricks 20260125, Torch build 407, TorchRemote 1.0.13 (all sha256-checked).
+- Pinned: Debian digest, Wine 11.0.0.0, winetricks 20260125, Torch build 408, TorchRemote 1.0.13 (all sha256-checked).
   Not pinnable: the DS itself (Steam) and steamcmd.
 - The pins only decide what a fresh install downloads. Torch updates itself (and the DS and plugins) at start when
   "Get Torch updates" / "Get plugin updates" are on under Settings > Torch; both default to off.
