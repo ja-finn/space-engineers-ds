@@ -1477,6 +1477,8 @@ func main() {
 	mux.HandleFunc("/api/leftovers", handleLeftovers)
 	mux.HandleFunc("/api/world/use", handleWorldUse)
 	mux.HandleFunc("/api/world/backup", handleWorldBackup)
+	mux.HandleFunc("/api/world/saves", handleWorldSaves)
+	mux.HandleFunc("/api/world/restore", handleWorldRestore)
 	mux.HandleFunc("/api/world/thumb", handleWorldThumb)
 	mux.HandleFunc("/api/pending", handlePending)
 	mux.HandleFunc("/api/lists", handleLists)

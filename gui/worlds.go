@@ -182,6 +182,7 @@ func handleWorldDelete(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, err)
 		return
 	}
+	_ = os.RemoveAll(rollbackDir(name))
 	procLog.add(fmt.Sprintf("[gui] world %q deleted permanently", name))
 	out := map[string]string{"deleted": name}
 	if mf != "" {
